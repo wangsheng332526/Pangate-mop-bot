@@ -41,6 +41,8 @@ class SHA1Hash
         uint8 *GetDigest(void) { return mDigest; };
         int GetLength(void) const { return SHA_DIGEST_LENGTH; };
 
+        static unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md);
+
     private:
         SHA_CTX mC;
         uint8 mDigest[SHA_DIGEST_LENGTH];
