@@ -24,7 +24,6 @@
 #include "SQLOperation.h"
 #include "TypeList.h"
 #include "TaskScheduler.h"
-#include "AuthCrypt.h"
 #include "Util.h"
 #include <memory>
 #include <string>
