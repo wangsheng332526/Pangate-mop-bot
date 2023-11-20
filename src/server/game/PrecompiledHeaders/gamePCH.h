@@ -31,3 +31,4 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "Define.h"
+#include "Random.h"
