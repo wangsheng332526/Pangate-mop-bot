@@ -23,6 +23,7 @@
 #define _MASTER_H
 
 #include "Common.h"
+#include "IoContext.h"
 
 /// Start the server
 class Master
@@ -30,7 +31,7 @@ class Master
     public:
         static Master* instance();
         int Run();
-        bool LoadRealmInfo();
+        bool LoadRealmInfo(Trinity::Asio::IoContext& ioContext);
 
     private:
         void ClearOnlineAccounts();
