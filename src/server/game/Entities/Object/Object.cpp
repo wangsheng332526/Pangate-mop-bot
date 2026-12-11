@@ -3760,6 +3760,11 @@ void WorldObject::UpdateAreaAndZonePhase()
     // #72: not for the tracked 169 flap - the server-side phase set did not change, so visibility did not either
     if (realUpdateNeeded && IsInWorld())
         UpdateObjectVisibility();
+
+    // Keep phase-dependent Vale of Eternal Blossoms music in sync with the
+    // active phase (original vs. 5.4 destroyed).
+    if (GetTypeId() == TYPEID_PLAYER && IsInWorld())
+        ToPlayer()->UpdateValeMusic();
 }
 
 bool WorldObject::HasPhaseList(uint32 phase)
