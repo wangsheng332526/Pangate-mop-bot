@@ -8082,6 +8082,7 @@ void Player::UpdateArea(uint32 newArea)
         SetGroupUpdateFlag(GROUP_UPDATE_FLAG_AREA | GROUP_UPDATE_FLAG_PHASE);
 }
 
+#ifdef VALE_PHASE
 // Vale of Eternal Blossoms restoration support.
 // The marker quest is never offered to players; it is only used as a persistent
 // per-character flag.  The phase itself is kept on the player permanently and
@@ -8196,6 +8197,7 @@ void Player::UpdateValeMusic(bool force)
     _valeMusicSound = soundId;
     _valeMusicOriginal = original;
 }
+#endif
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
 {
@@ -8237,9 +8239,11 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea)
 
     GetMap()->SendZoneDynamicInfo(newZone, this);
 
+#ifdef VALE_PHASE
     // The zone dynamic music is sent above; immediately re-apply the
     // phase-specific Vale music so the correct track wins.
     UpdateValeMusic(true);
+#endif
 
     sScriptMgr->OnPlayerUpdateZone(this, newZone, newArea);
 
@@ -19702,10 +19706,12 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     _LoadDeserterInfo(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_DESERTER_INFO));
     _LoadBattlegroundStats(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_BATTLGEROUND_STATS));
 
+#ifdef VALE_PHASE
     // Restore the character's Vale phase from the hidden marker quest. This is
     // applied here (before the player is added to the map) so the first
     // SMSG_PHASE_SHIFT_CHANGE already contains the correct phase/terrain swap.
     ApplyValePhase(false);
+#endif
 
     return true;
 }
