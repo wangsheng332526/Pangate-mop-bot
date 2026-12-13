@@ -3,6 +3,10 @@
 MoP 5.4.8 (18414) C++17/20 core (`worldserver`/`authserver`) + `mod_playerbots`. Pure C++ repo; no Node/Python/formatters.
 
 ## Rules
+## Core Rules
+- **Stack:** C++ (TrinityCore/SkyFire-style 5.4.8 build 18414), SQL (`world`, `characters`, `auth`), CMake.
+- **Token Economy:** Never dump full `.cpp`/`.h` files >200 lines. Grep first, read targeted line slices only, output concise diffs without conversational filler.
+- **Safety:** Validate pointers (`Unit*`, `Player*`, `Creature*`), store `ObjectGuid` instead of raw pointers across ticks, keep SQL idempotent (`DELETE` + `INSERT`).
 - **Code only:** Never run build/compiler commands (`cmake`, `make`, `msbuild`, `ninja`, etc.).
 - **Read small:** Search symbol/file first, then read only target line ranges. Never dump large files or re-read loaded files.
 - **Skip folders:** Never open `tools/`, `contrib/`, `dep/`, `build/`, `bin/`, `out/`, `.git/`, `.vs/`, logs, caches, or extracted data (`maps/`, `vmaps/`, `mmaps/`, `data/`). Ignore `CMakeLists.txt` unless adding files requires it.
