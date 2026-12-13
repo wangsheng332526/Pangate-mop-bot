@@ -1684,6 +1684,31 @@ SelfService.Revive.Sickness = 1
 ###################################################################################################
 
 ###################################################################################################
+# FORCED PASSWORD CHANGE
+#
+# Accounts created before the SRP6 migration (or flagged by staff) must change
+# their password once. The player is warned on login and disconnected after the
+# grace period if the password has not been changed. Changing it clears the flag:
+# the game command .account password, the website change/reset page and the admin
+# reset all clear account.project_passchange.
+
+#    ForcePasswordChange.Enable
+#        Description: Enforce the account.project_passchange flag at login.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+ForcePasswordChange.Enable = 1
+
+#    ForcePasswordChange.GraceSeconds
+#        Description: Seconds a flagged player may stay online before being
+#                     disconnected because the password has not been changed.
+#        Default:     120
+#
+ForcePasswordChange.GraceSeconds = 120
+
+###################################################################################################
+
+###################################################################################################
 # SKIP STARTING AREA (DEATH KNIGHT / PANDAREN)
 #
 # Settings of mod_skip_dk_starting_area and mod_skip_pandaren_starting_area.

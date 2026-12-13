@@ -388,6 +388,22 @@ bool WorldSession::Update(uint32 diff, PacketFilter& updater)
 {
     /// Update Timeout timer.
     UpdateTimeOutTime(diff);
+
+    // Forced password change: give the player a grace period, then disconnect if
+    // the account flag is still set. Changing the password clears the flag, so the
+    // check below sees 0 and the session stays.
+    if (_passwordChangeKickTime && getMSTime() >= _passwordChangeKickTime)
+    {
+        _passwordChangeKickTime = 0;
+        QueryResult result = LoginDatabase.PQuery("SELECT project_passchange FROM account WHERE id = '%u'", GetAccountId());
+        if (result && (*result)[0].GetUInt32() != 0)
+        {
+            SendNotification("|cffff2020You have been disconnected: your password is outdated.|r Use .account password <old> <new> <new> or the website to change it.");
+            KickPlayer();
+            return false;
+        }
+    }
+
     std::unordered_map<uint16, OpcodeInfo> pktHandle;
     // Services timers
     // #969: only from World::UpdateSessions (world thread, once per tick). Map::Update also calls
@@ -822,6 +838,22 @@ void WorldSession::KickPlayerOP(std::string const& reason)
     }
 
     SetKicked(true); // AC: the AntiDOS kick is a plain KickPlayer(reason), which sets kicked (#27)
+}
+
+void WorldSession::CheckPasswordChange()
+{
+    _passwordChangeKickTime = 0;
+
+    if (!sConfigMgr->GetBoolDefault("ForcePasswordChange.Enable", true))
+        return;
+
+    QueryResult result = LoginDatabase.PQuery("SELECT project_passchange FROM account WHERE id = '%u'", GetAccountId());
+    if (!result || (*result)[0].GetUInt32() == 0)
+        return;
+
+    uint32 grace = sConfigMgr->GetIntDefault("ForcePasswordChange.GraceSeconds", 120);
+    _passwordChangeKickTime = getMSTime() + grace * IN_MILLISECONDS;
+    SendNotification("|cffff2020Your account password is outdated.|r Change it now in chat: .account password <old> <new> <new> (or on the website). You will be disconnected in %u seconds.", grace);
 }
 
 void WorldSession::SendNotification(const char *format, ...)
