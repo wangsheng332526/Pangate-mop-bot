@@ -526,8 +526,12 @@ static bool SummonServiceNpc(Player* player, uint32 entry, Milliseconds duration
     for (TempSummon* summon : summons)
         summon->DespawnOrUnsummon();
 
+    // GetNearPoint already adds both combat reaches, so passing the player size as
+    // `size` on top of 3.5 yd put the NPC ~6.5 yd away - outside the 5.5 yd gossip
+    // range ("You need to be closer to interact with that target"). Summon it right
+    // in front instead so it is visible and usable without moving.
     float x, y, z;
-    player->GetClosePoint(x, y, z, player->GetObjectSize(), 3.5f, float(M_PI) / 2.0f);
+    player->GetClosePoint(x, y, z, 0.0f, 1.0f, 0.0f);
     return player->SummonCreature(entry, x, y, z, player->GetOrientation(),
         TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, duration) != nullptr;
 }
@@ -839,7 +843,7 @@ public:
             summon->DespawnOrUnsummon();
 
         float x, y, z;
-        pPlayer->GetClosePoint(x, y, z, pPlayer->GetObjectSize(), 3.5f, float(M_PI) / 2.0f);
+        pPlayer->GetClosePoint(x, y, z, 0.0f, 1.0f, 0.0f); // in front, inside gossip range
         z += 0.3f; // the companion is a bird, keep it slightly above the ground
         pPlayer->SummonCreature(TELEPORTER_PET_ENTRY, x, y, z, pPlayer->GetOrientation(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 30000ms);
         return true;
