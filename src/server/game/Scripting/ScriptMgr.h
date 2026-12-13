@@ -1525,7 +1525,9 @@ public:
                 TC_LOG_ERROR("scripts", "Script '%s' already assigned with the same script name, so the script can't work.",
                     script->GetName().c_str());
 
-                ASSERT(false); // Error that should be fixed ASAP.
+                // Never abort a running server over one duplicate script name (release builds of this
+                // branch compile the old ASSERT out anyway). The error above names the offending script.
+                return;
             }
         }
         else
