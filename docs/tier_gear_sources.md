@@ -224,3 +224,22 @@ every season, so the client set bonuses apply to all ilvls.
   stages applied, 0 tokens at 528/541/547/560 without a source, and only the
   45 crafted Contender's pieces left without a vendor).
 
+## Completeness check against the client
+
+Item names are stored in `Data/db2/Item-sparse.db2`, so the client itself is a
+ground truth: a name that appears there once per item id. Comparing it with
+`item_template` gives:
+
+- tier armour + tokens: 824 distinct names, 0 missing, 0 extra copies;
+- PvP names (`%Gladiator%`, `%Contender%`): 4079 names, 0 missing (the 25
+  extras are unused test/monster rows such as "Monster - Axe 1H, Dragonflayer
+  Gladiator" and the bare season names).
+
+So the DB already holds every tier/PvP item id the 5.4.8 client knows,
+including the Cata 25-man heroic pieces (the client never shipped ilvl 379 T11
+or 416 T13 tier items) and every MoP difficulty. The only items the client has
+no armour rows for are the Thunderforged 528/541 and Warforged 547/560 tier
+pieces, which is why those 460 pieces are recreated under 895000-895459 and
+resolved client-side through the DB2 hotfix reply.
+
+
