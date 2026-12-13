@@ -1249,6 +1249,7 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder const& holder)
         pCurrChar->RemoveAtLoginFlag(AT_LOGIN_POST_AUTOTRANSFER, true);
     }
 
+    CheckPasswordChange();
 }
 
 void WorldSession::HandleSetFactionAtWar(WorldPacket& recvData)

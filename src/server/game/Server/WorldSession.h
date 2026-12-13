@@ -370,6 +370,7 @@ class TC_GAME_API WorldSession
         void KickPlayerOP(std::string const & reason);
         // AC shape (#27): a kick marks the session kicked unless setKicked is false (AC WorldSessionMgr::KickSession)
         void KickPlayer(bool setKicked = true);
+        void CheckPasswordChange();
         bool forceExit;
 
         void QueuePacket(WorldPacket* new_packet);
@@ -1304,6 +1305,7 @@ class TC_GAME_API WorldSession
         bool m_playerRecentlyLogout;
         bool m_playerSave;
         bool _kicked = false;
+        uint32 _passwordChangeKickTime = 0;   // 0 = no forced password change pending
         LocaleConstant m_sessionDbcLocale;
         LocaleConstant m_sessionDbLocaleIndex;
         uint32 m_latency;
