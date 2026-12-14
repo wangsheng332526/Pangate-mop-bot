@@ -310,7 +310,7 @@ Lokacii pandariq [] = // key = i & Key
     {MENU_ZONES_EK, 0, ICON_TELE, "Loch Modan",             0, 10, 0,   0, -5172.04f, -2952.93f,   336.99f, 6.20809f},
     {MENU_ZONES_EK, 0, ICON_TELE, "Redridge Mountains",     0, 15, 0,   0, -9551.81f, -2204.73f,    93.47f, 5.47141f},
     {MENU_ZONES_EK, 0, ICON_TELE, "Searing Gorge",          0, 43, 0,   0, -6686.33f, -1198.55f,   240.03f, 0.91689f},
-    {MENU_ZONES_EK, 0, ICON_TELE, "Silverpine Forest",      0, 10, 0,   0,   505.13f,  1504.63f,   124.81f, 1.77987f},
+    {MENU_ZONES_EK, 0, ICON_TELE, "Silverpine Forest",      0, 10, 0,   0,   504.53f,  1539.08f,   129.50f, 1.35812f},
     {MENU_ZONES_EK, 0, ICON_TELE, "Stranglethorn Vale",     0, 30, 0,   0, -11921.70f,  -59.54f,    39.73f, 3.73574f},
     {MENU_ZONES_EK, 0, ICON_TELE, "Swamp of Sorrows",       0, 35, 0,   0, -10368.60f, -2731.30f,   21.65f, 5.29238f},
     {MENU_ZONES_EK, 0, ICON_TELE, "The Hinterlands",        0, 40, 0,   0,   112.41f, -3929.74f,   136.36f, 0.98190f},
