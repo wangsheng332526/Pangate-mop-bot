@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ScriptPCH.h"
 #include "SpellMgr.h"
+#include "Bag.h"
 
 struct struktura
 {
@@ -402,9 +403,9 @@ Lokacii pandariq [] = // key = i & Key
     {MENU_PVP, MENU_MAIN, ICON_BACK, "Back",    0,  0, 0, 0, 0, 0, 0, 0},
 
     // Services (paid). map holds SVC_BASE + action; cost is in copper (10000 = 1 gold).
-    {MENU_SERVICES, 0, ICON_SERVICE, "Repair all items",            0, 0, 0, SVC_BASE + SVC_REPAIR,          0, 0, 0, 0},
+    {MENU_SERVICES, 0, ICON_SERVICE, "Repair all items",            10000, 0, 0, SVC_BASE + SVC_REPAIR,          0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Full heal",                  10000, 0, 0, SVC_BASE + SVC_HEAL,        0, 0, 0, 0},
-    {MENU_SERVICES, 0, ICON_SERVICE, "Remove resurrection sickness", 20000, 0, 0, SVC_BASE + SVC_RESURRECT_SICK, 0, 0, 0, 0},
+    {MENU_SERVICES, 0, ICON_SERVICE, "Remove resurrection sickness", 10000, 0, 0, SVC_BASE + SVC_RESURRECT_SICK, 0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Max weapon skills",          100000, 0, 0, SVC_BASE + SVC_MAX_SKILL, 0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Master Riding",               50000, 0, 0, SVC_BASE + SVC_RIDING,     0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Open glyphs",          0, 0, 0, SVC_BASE + SVC_OPEN_GLYPHS,    0, 0, 0, 0},
@@ -548,7 +549,31 @@ static bool SummonServiceNpc(Player* player, uint32 entry, Milliseconds duration
         TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, duration) != nullptr;
 }
 
-// Service rows: pay the row cost, then apply the action. Repair charges the game's own durability cost.
+// True when at least one equipped or bagged item is below max durability. The
+// repair service is a flat fee, so a character with nothing to repair must not
+// be charged.
+static bool IsAnyItemDamaged(Player* player)
+{
+    auto isDamaged = [](Item* item)
+    {
+        return item && item->GetUInt32Value(ITEM_FIELD_MAX_DURABILITY) != 0 &&
+            item->GetUInt32Value(ITEM_FIELD_DURABILITY) < item->GetUInt32Value(ITEM_FIELD_MAX_DURABILITY);
+    };
+
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+        if (isDamaged(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot)))
+            return true;
+
+    for (uint8 bagSlot = INVENTORY_SLOT_BAG_START; bagSlot < INVENTORY_SLOT_BAG_END; ++bagSlot)
+        if (Bag* bag = player->GetBagByPos(bagSlot))
+            for (uint8 slot = 0; slot < bag->GetBagSize(); ++slot)
+                if (isDamaged(bag->GetItemByPos(slot)))
+                    return true;
+
+    return false;
+}
+
+// Service rows: pay the row cost, then apply the action. Repair is a flat fee (1 gold).
 void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
 {
     uint32 action = pandariq[i].map - SVC_BASE;
@@ -562,10 +587,22 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
 
     if (action == SVC_REPAIR)
     {
-        if (pPlayer->DurabilityRepairAll(true, 1.0f, false))
-            pPlayer->GetSession()->SendNotification("Repaired all items.");
-        else
-            pPlayer->GetSession()->SendNotification("Nothing to repair, or not enough gold.");
+        // Flat 1 gold fee: the durability repair itself is included.
+        if (!IsAnyItemDamaged(pPlayer))
+        {
+            pPlayer->GetSession()->SendNotification("Nothing to repair.");
+            return;
+        }
+
+        if (!pPlayer->HasEnoughMoney(static_cast<uint64>(pandariq[i].cost)))
+        {
+            pPlayer->GetSession()->SendNotification("%s", ERROR_NO_GOLD);
+            return;
+        }
+
+        pPlayer->ModifyMoney(-static_cast<int64>(pandariq[i].cost));
+        pPlayer->DurabilityRepairAll(false, 1.0f, false);
+        pPlayer->GetSession()->SendNotification("Repaired all items for 1 gold.");
         return;
     }
 
