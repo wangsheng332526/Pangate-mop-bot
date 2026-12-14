@@ -1381,6 +1381,9 @@ BirthdayTime = 1222964635
 #    Updates.EnableDatabases
 #        Description: A mask that describes which databases shall be updated.
 #
+#    Updates.EnableDatabases
+#        Description: A mask that describes which databases shall be updated.
+#
 #        Following flags are available
 #           DATABASE_LOGIN     = 1, // Auth database
 #           DATABASE_CHARACTER = 2, // Character database
@@ -1705,6 +1708,415 @@ ForcePasswordChange.Enable = 1
 #        Default:     120
 #
 ForcePasswordChange.GraceSeconds = 120
+
+###################################################################################################
+
+###################################################################################################
+# SKIP STARTING AREA (DEATH KNIGHT / PANDAREN)
+#
+# Settings of mod_skip_dk_starting_area and mod_skip_pandaren_starting_area.
+# Both modules read them from this file, so the server keeps one
+# worldserver.conf instead of a separate config per module.
+
+#    Skip.Deathknight.Starter.Enable
+#        Description: Skip the Scarlet Enclave (Acherus) automatically for
+#                     normal players on first login.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Deathknight.Starter.Enable = 1
+
+#    GM.Skip.Deathknight.Starter.Enable
+#        Description: Skip the starting area automatically for GM accounts.
+#                     Skip.Deathknight.Starter.Enable must be 0 for GMs to
+#                     use this option.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#
+GM.Skip.Deathknight.Starter.Enable = 0
+
+#    Skip.Deathknight.Starter.Announce.Enable
+#        Description: Announce the skip to Death Knights on login.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Deathknight.Starter.Announce.Enable = 1
+
+#    Skip.Deathknight.Start.Level
+#        Description: Level the Death Knight is raised to after the skip.
+#        Default:     58
+#
+Skip.Deathknight.Start.Level = 58
+
+#    Skip.Deathknight.Start.Trained
+#        Description: Teach the spells that the starting quests normally award.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Deathknight.Start.Trained = 1
+
+#    Skip.Deathknight.Start.ResetMoney
+#        Description: Replace the quest gold with a fixed amount, so the skip
+#                     cannot be used to farm gold.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Deathknight.Start.ResetMoney = 1
+
+#    Skip.Deathknight.Start.Money
+#        Description: Money (in copper) given when ResetMoney is enabled.
+#                     1000000 copper = 100 gold, same as StartPlayerMoney.
+#        Default:     1000000
+#
+Skip.Deathknight.Start.Money = 1000000
+
+#    Skip.Deathknight.Start.WeaponEnchantment
+#        Description: Enchantment applied to the Ebon Blade weapons.
+#                     EffectMiscValueA of SPELL_EFFECT_ENCHANT_ITEM.
+#        Default:     3369 - (Rune of Cinderglacier)
+#                     3370 - (Rune of Razorice)
+#                     0    - (Disabled)
+#
+Skip.Deathknight.Start.WeaponEnchantment = 3369
+
+#    Skip.Deathknight.Optional.Enable
+#        Description: Also offer the skip through the Lich King's gossip menu.
+#                     Requires the optional world database script
+#                     modules/mod_skip_dk_starting_area/data/sql/db-world/
+#                     mod_skip_dk_starting_area.sql, which attaches the gossip
+#                     script to creature 25462.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#
+Skip.Deathknight.Optional.Enable = 0
+
+#    Skip.Pandaren.Start.Enable
+#        Description: Enable the Wandering Isle skip: once a neutral Pandaren
+#                     reaches Skip.Pandaren.Start.Level, the faction choice
+#                     quest "A New Fate" (31450) is granted directly.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Pandaren.Start.Enable = 1
+
+#    Skip.Pandaren.Start.Level
+#        Description: Level at which a neutral Pandaren may choose a faction.
+#                     The Wandering Isle epilogue is a 1-20 quest range; use
+#                     25 if your database gates quest 31450 at level 25.
+#        Default:     20
+#
+Skip.Pandaren.Start.Level = 20
+
+#    Skip.Pandaren.Start.AutoShowChoice
+#        Description: Open the faction choice window automatically once the
+#                     level is reached (a player who closes it can log in
+#                     again to get it back).
+#                     0 - only grant quest 31450; the player uses the
+#                         Spirit of Master Shang Xi gossip instead.
+#        Default:     1 - (Enabled)
+#
+Skip.Pandaren.Start.AutoShowChoice = 1
+
+#    Skip.Pandaren.Start.Announce.Enable
+#        Description: Announce the Pandaren skip to neutral Pandaren on login.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+Skip.Pandaren.Start.Announce.Enable = 1
+
+###################################################################################################
+
+###################################################################################################
+# ANNOUNCE / NAME FILTER / PROTECTED ZONE
+#
+#    Announce.Enable
+#        Description: Enable custom announcements / welcome.
+#        Default:     0 - (Disabled; the core AutoBroadcast handles announcements)
+#
+Announce.Enable = 0
+
+#    Announce.IntervalMinutes
+#        Description: Interval (minutes) between rotating announcements.
+#        Default:     15
+#
+Announce.IntervalMinutes = 15
+
+#    Announce.Welcome
+#        Description: Message sent to a player on login.
+#        Default:     0 - (empty)
+#
+Announce.Welcome = Welcome to Lotus !!
+
+#    Announce.Message.1
+#        Description: Rotating world announcement (1-20 supported).
+#        Default:     (empty)
+#
+Announce.Message.1 = The Horde and Alliance have declared war on the Burning Legion! All heroes, prepare.
+
+#    Announce.Message.2
+#        Description: Rotating world announcement (1-20 supported).
+#        Default:     (empty)
+#
+Announce.Message.2 = Reminder: world boss respawns are scheduled hourly.
+
+#    NameFilter.Enable
+#        Description: Enable name filter (login check against NameFilter.Words).
+#        Default:     0 - (Disabled)
+#
+NameFilter.Enable = 0
+
+#    NameFilter.Action
+#        Description: Action on bad name. 0 = log only, 1 = kick.
+#        Default:     1 - (Kick)
+#
+NameFilter.Action = 1
+
+#    NameFilter.Words
+#        Description: Comma separated banned words (lowercase substring match).
+#        Default:     0 - (empty)
+#
+NameFilter.Words = gm,admin,rat,anjing,anj,fuck,fak,shit,sht
+
+#    ProtectedZone.ExtraMaps
+#        Description: Comma separated map ids that are protected (teleport to home) for non-GM players.
+#        Default:     451
+#
+ProtectedZone.ExtraMaps = 451
+
+#    ProtectedZone.ExtraZones
+#        Description: Comma separated zone ids that are protected (teleport to home) for non-GM players.
+#        Default:     876
+#
+ProtectedZone.ExtraZones = 876
+
+#        Default:     0 - (disabled)
+#                     1 - (enabled)
+#
+Guardian.Enable = 1
+
+#    Guardian.CheckInterval
+#        Description: How often (in seconds) to scan online players for excessive reports.
+#        Default:     10
+#
+Guardian.CheckInterval = 30
+
+#    Guardian.MaxReports
+#        Description: Maximum anticheat reports before action is taken.
+#        Default:     70
+#
+Guardian.MaxReports = 70
+
+#    Guardian.Action
+#        Description: Action taken when threshold is reached.
+#        Default:     1
+#                     0 - log only
+#                     1 - kick
+#                     2 - kick + IP ban
+#        Note:        AnticheatMgr does not skip playerbots and bots teleport/taxi a
+#                     lot, so keep 0 (log only) until guardian_log looks clean, then
+#                     raise it to 1.
+#
+Guardian.Action = 0
+
+#    Guardian.BanDuration
+#        Description: Ban duration in seconds (only used if Guardian.Action = 2).
+#        Default:     3600 - (1 hour)
+#
+Guardian.BanDuration = 3600
+
+#    Guardian.NotifyGMs
+#        Description: Notify online GMs when a guardian action is taken.
+#        Default:     1
+#
+Guardian.NotifyGMs = 1
+
+#    Guardian.LogPeakStats
+#        Description: Log online player / session counts periodically for capacity planning.
+#        Default:     0
+#
+Guardian.LogPeakStats = 0
+
+#    Guardian.PeakStatsInterval
+#        Description: Interval in seconds between peak stat log lines.
+#        Default:     60
+#
+Guardian.PeakStatsInterval = 60
+
+###################################################################################################
+
+###################################################################################################
+# AUTO AFK KICK
+#
+# Automatic kick of players that stayed in the AFK state (flagged through the
+# /afk chat command) for longer than the configured threshold. Lightweight
+# script-side timer scan, does not load the core.
+
+#    AutoAFK.Enable
+#        Description: Enable automatic AFK kick for players that stayed AFK for too long.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#
+AutoAFK.Enable = 1
+
+#    AutoAFK.CheckInterval
+#        Description: How often (in seconds) to scan online players for AFK duration.
+#        Default:     60
+#
+AutoAFK.CheckInterval = 60
+
+#    AutoAFK.KickAfterMinutes
+#        Description: Minutes after which an AFK player gets kicked.
+#        Default:     30
+#
+AutoAFK.KickAfterMinutes = 30
+
+#    AutoAFK.NotifyGMs
+#        Description: Notify online GMs when an auto AFK kick is taken.
+#        Default:     1 - (Enabled)
+#
+AutoAFK.NotifyGMs = 1
+
+###################################################################################################
+
+###################################################################################################
+# VOTE KICK
+#
+# Player driven vote kick (.votekick / .voteyes / .voteno), script side only.
+# Playerbots never count as voters and are never valid targets. Targets in
+# combat or inside a dungeon / battleground / arena cannot be voted on.
+
+#    VoteKick.Enable
+#        Description: Enable the player vote kick commands.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+#
+VoteKick.Enable = 1
+
+#    VoteKick.MinOnlinePlayers
+#        Description: Minimum number of players online (playerbots excluded) before a vote can start.
+#        Default:     5
+#
+VoteKick.MinOnlinePlayers = 10
+
+#    VoteKick.MinYesVotes
+#        Description: Minimum number of yes votes required to kick, regardless of the percentage.
+#        Default:     3
+#
+VoteKick.MinYesVotes = 5
+
+#    VoteKick.YesPercent
+#        Description: Percentage of the real players online that must vote yes for the kick to pass.
+#        Default:     60
+#
+VoteKick.YesPercent = 60
+
+#    VoteKick.DurationSeconds
+#        Description: Seconds a vote stays open before it times out.
+#        Default:     90
+#
+VoteKick.DurationSeconds = 90
+
+#    VoteKick.CooldownMinutes
+#        Description: Minutes a player must wait between starting two votes (anti abuse).
+#                     Tracked per account and kept across logout, so relogging does not
+#                     reset it.
+#        Default:     120
+#
+VoteKick.CooldownMinutes = 120
+
+#    VoteKick.TargetCooldownMinutes
+#        Description: Minutes before the same player can be the target of another vote,
+#                     whether the previous vote passed or failed (anti harassment).
+#                     0 disables this protection.
+#        Default:     30
+#
+VoteKick.TargetCooldownMinutes = 30
+
+#    VoteKick.NotifyGMs
+#        Description: Notify online GMs when a vote kick results in a kick.
+#        Default:     1 - (Enabled)
+#
+VoteKick.NotifyGMs = 1
+
+#    VoteKick.MuteMinutes
+#        Description: Length of the mute applied when a vote mute (.votemute + .voteyes/.voteno)
+#                     passes (seconds converted from minutes).
+#        Default:     10
+#
+VoteKick.MuteMinutes = 10
+
+###################################################################################################
+
+###################################################################################################
+# SELF SERVICE (PLAYER RESCUE)
+#
+# Lets players rescue themselves when no staff is online: .stuck moves the
+# player to the closest graveyard (works while dead too, unlike .unstuck which
+# casts spell 7355 and is refused for a dead caster), and .rez resurrects
+# the caller only. Cooldowns are per account and survive relogging.
+
+#    SelfService.Enable
+#        Description: Enable the .stuck / .rez player commands.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+SelfService.Enable = 1
+
+#    SelfService.Stuck.CooldownSeconds
+#        Description: Seconds a player must wait between two .stuck uses.
+#        Default:     300
+#
+SelfService.Stuck.CooldownSeconds = 300
+
+#    SelfService.Revive.CooldownSeconds
+#        Description: Seconds a player must wait between two .rez uses.
+#        Default:     1800
+#
+SelfService.Revive.CooldownSeconds = 1800
+
+#    SelfService.Revive.HealthPercent
+#        Description: Health/mana percentage a player is resurrected with after .rez.
+#        Default:     50
+#
+SelfService.Revive.HealthPercent = 50
+
+#    SelfService.Revive.Sickness
+#        Description: Apply resurrection sickness after .rez.
+#        Default:     1 - (Yes)
+#                     0 - (No)
+#
+SelfService.Revive.Sickness = 1
+
+###################################################################################################
+
+###################################################################################################
+# FORCED PASSWORD CHANGE
+#
+# Accounts created before the SRP6 migration (or flagged by staff) can be asked to
+# change their password once. When enabled, a flagged player is warned on login and
+# again 10 seconds before the disconnect, and is only dropped after the grace period
+# if account.project_passchange is still set. Changing it clears the flag: the game
+# command .account password, the website change/reset page and the admin reset all
+# clear account.project_passchange.
+#
+# Keep this disabled unless every install's auth database has the project_passchange
+# column, and remember that the flag survives a relog: a flagged player is dropped
+# again on every login until the password is changed.
+
+#    ForcePasswordChange.Enable
+#        Description: Enforce the account.project_passchange flag at login.
+#        Default:     0 - (Disabled; a configuration without these keys never disconnects)
+#                     1 - (Enabled)
+#
+ForcePasswordChange.Enable = 0
+
+#    ForcePasswordChange.GraceSeconds
+#        Description: Seconds a flagged player may stay online before being
+#                     disconnected because the password has not been changed.
+#                     Values below 30 are raised to 30.
+#        Default:     300
+#
+ForcePasswordChange.GraceSeconds = 300
 
 ###################################################################################################
 

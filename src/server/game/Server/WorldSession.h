@@ -1305,7 +1305,8 @@ class TC_GAME_API WorldSession
         bool m_playerRecentlyLogout;
         bool m_playerSave;
         bool _kicked = false;
-        uint32 _passwordChangeKickTime = 0;   // 0 = no forced password change pending
+        uint32 _passwordChangeKickTime = 0;      // 0 = no forced password change pending
+        bool _passwordChangeKickWarned = false;  // the final warning before that kick was sent
         LocaleConstant m_sessionDbcLocale;
         LocaleConstant m_sessionDbLocaleIndex;
         uint32 m_latency;
