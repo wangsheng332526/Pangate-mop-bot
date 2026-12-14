@@ -3026,7 +3026,8 @@ class spell_mage_water_elemental_freeze : public AuraScript
 
     void Register() override
     {
-        OnEffectApply += AuraEffectApplyFn(spell_mage_water_elemental_freeze::HandleApply, EFFECT_0, SPELL_AURA_MOD_STUN, AURA_EFFECT_HANDLE_REAL);
+        // Freeze applies SPELL_AURA_MOD_ROOT (26) at effect 0, not a stun.
+        OnEffectApply += AuraEffectApplyFn(spell_mage_water_elemental_freeze::HandleApply, EFFECT_0, SPELL_AURA_MOD_ROOT, AURA_EFFECT_HANDLE_REAL);
     }
 };
 

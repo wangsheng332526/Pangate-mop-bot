@@ -2681,7 +2681,9 @@ class spell_pal_holy_radiance : public spell_smart_heal
 
     void Register() override
     {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_pal_holy_radiance::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ALLY);
+        // The heal is effect 1 (effect 0 is the single-target dummy) and lands on
+        // TARGET_UNIT_DEST_AREA_ALLY.
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_pal_holy_radiance::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ALLY);
     }
 };
 

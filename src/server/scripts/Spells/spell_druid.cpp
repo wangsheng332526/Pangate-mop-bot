@@ -4584,7 +4584,8 @@ class spell_dru_rake : public AuraScript
 
     void Register() override
     {
-        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dru_rake::CalculateAmount, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE);
+        // Rake applies the bleed at effect 1 (effect 0 is the direct school damage).
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dru_rake::CalculateAmount, EFFECT_1, SPELL_AURA_PERIODIC_DAMAGE);
     }
 };
 
