@@ -439,7 +439,7 @@ enum eEnums
     TELEPORT_COUNT	=	sizeof pandariq/sizeof(*pandariq),
 };
 
-constexpr uint32 TELEPORT_COST = 10000; // 1 gold in copper
+constexpr uint32 TELEPORT_COST = 5000; // 1/2 gold in copper (50 silver)
 
 // creature_template entry created by mod_hunter_pet_vendor (data/sql/hunter_pet_vendor.sql).
 // Keep in sync if the module entry is changed.
