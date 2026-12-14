@@ -389,16 +389,27 @@ bool WorldSession::Update(uint32 diff, PacketFilter& updater)
     /// Update Timeout timer.
     UpdateTimeOutTime(diff);
 
-    // Forced password change: give the player a grace period, then disconnect if
-    // the account flag is still set. Changing the password clears the flag, so the
-    // check below sees 0 and the session stays.
+    // Forced password change (off unless ForcePasswordChange.Enable is set): the flagged player was
+    // warned at login, gets a last warning shortly before the kick, and is dropped only if the flag
+    // (account.project_passchange) is still set. Sending the notice and closing the socket in the
+    // same tick lost the notice, which is what made the disconnect look unexplained.
     if (_passwordChangeKickTime && getMSTime() >= _passwordChangeKickTime)
     {
-        _passwordChangeKickTime = 0;
         QueryResult result = LoginDatabase.PQuery("SELECT project_passchange FROM account WHERE id = '%u'", GetAccountId());
-        if (result && (*result)[0].GetUInt32() != 0)
+        if (!result || (*result)[0].GetUInt32() == 0)
         {
-            SendNotification("|cffff2020You have been disconnected: your password is outdated.|r Use .account password <old> <new> <new> or the website to change it.");
+            // Changed in game or on the website meanwhile: stay online.
+            _passwordChangeKickTime = 0;
+        }
+        else if (!_passwordChangeKickWarned)
+        {
+            _passwordChangeKickWarned = true;
+            _passwordChangeKickTime = getMSTime() + 10 * IN_MILLISECONDS;
+            SendNotification("|cffff2020Your account password is outdated.|r You will be disconnected in 10 seconds. Change it now: .account password <old> <new> <new> (or on the website).");
+        }
+        else
+        {
+            _passwordChangeKickTime = 0;
             KickPlayer();
             return false;
         }
@@ -843,15 +854,19 @@ void WorldSession::KickPlayerOP(std::string const& reason)
 void WorldSession::CheckPasswordChange()
 {
     _passwordChangeKickTime = 0;
+    _passwordChangeKickWarned = false;
 
-    if (!sConfigMgr->GetBoolDefault("ForcePasswordChange.Enable", true))
+    // Default off: a worldserver.conf written before the SRP6 migration has no
+    // ForcePasswordChange keys, and must not disconnect its players.
+    if (!sConfigMgr->GetBoolDefault("ForcePasswordChange.Enable", false))
         return;
 
     QueryResult result = LoginDatabase.PQuery("SELECT project_passchange FROM account WHERE id = '%u'", GetAccountId());
     if (!result || (*result)[0].GetUInt32() == 0)
         return;
 
-    uint32 grace = sConfigMgr->GetIntDefault("ForcePasswordChange.GraceSeconds", 120);
+    int32 graceConfig = sConfigMgr->GetIntDefault("ForcePasswordChange.GraceSeconds", 300);
+    uint32 grace = graceConfig < 30 ? 30 : uint32(graceConfig);
     _passwordChangeKickTime = getMSTime() + grace * IN_MILLISECONDS;
     SendNotification("|cffff2020Your account password is outdated.|r Change it now in chat: .account password <old> <new> <new> (or on the website). You will be disconnected in %u seconds.", grace);
 }
