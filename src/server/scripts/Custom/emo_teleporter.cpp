@@ -441,6 +441,10 @@ enum eEnums
 
 constexpr uint32 TELEPORT_COST = 5000; // 1/2 gold in copper (50 silver)
 
+// Starter item that summons the turtle; the same number is used for the
+// creature_template entry (creature 900010) and the item row (item 900010).
+static constexpr uint32 TELEPORTER_ITEM_ENTRY = 900010;
+
 // creature_template entry created by mod_hunter_pet_vendor (data/sql/hunter_pet_vendor.sql).
 // Keep in sync if the module entry is changed.
 static constexpr uint32 HUNTER_PET_VENDOR_ENTRY = 900001;
@@ -833,8 +837,13 @@ class item_teleporter_pet : public ItemScript
 public:
     item_teleporter_pet() : ItemScript("item_teleporter_pet") { }
 
-    bool OnUse(Player* pPlayer, Item* /*pItem*/, SpellCastTargets const& /*targets*/) override
+    bool OnUse(Player* pPlayer, Item* pItem, SpellCastTargets const& /*targets*/) override
     {
+        // The egg is soulbound; bind it here too so eggs handed out before the
+        // binding update cannot be traded away.
+        if (!pItem->IsSoulBound())
+            pItem->SetBinding(true);
+
         // Exactly one turtle per player: replace any existing one instead of
         // stacking summons when the player has moved away from the old one.
         std::list<TempSummon*> summons;
@@ -845,8 +854,35 @@ public:
         float x, y, z;
         pPlayer->GetClosePoint(x, y, z, 0.0f, 1.0f, 0.0f); // in front, inside gossip range
         z += 0.3f; // the companion is a bird, keep it slightly above the ground
-        pPlayer->SummonCreature(TELEPORTER_PET_ENTRY, x, y, z, pPlayer->GetOrientation(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 30000ms);
+        pPlayer->SummonCreature(TELEPORTER_PET_ENTRY, x, y, z, pPlayer->GetOrientation(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 30min);
         return true;
+    }
+};
+
+// The turtle egg is the only way to get the teleporter, so make sure every
+// character always has a soulbound copy: bind the existing one and hand a new
+// egg back if it was destroyed (a bank copy counts as owned).
+class emo_teleporter_item_guard : public PlayerScript
+{
+public:
+    emo_teleporter_item_guard() : PlayerScript("emo_teleporter_item_guard") { }
+
+    void OnLogin(Player* player) override
+    {
+        if (Item* item = player->GetItemByEntry(TELEPORTER_ITEM_ENTRY))
+        {
+            if (!item->IsSoulBound())
+                item->SetBinding(true);
+            return;
+        }
+
+        if (player->GetItemCount(TELEPORTER_ITEM_ENTRY, true))
+            return; // still in the bank
+
+        // Bags can be full; the next login retries.
+        if (player->AddItem(TELEPORTER_ITEM_ENTRY, 1))
+            if (Item* item = player->GetItemByEntry(TELEPORTER_ITEM_ENTRY))
+                item->SetBinding(true);
     }
 };
 
@@ -854,4 +890,5 @@ void AddSC_emo_teleporter()
 {
     new npc_world_teleporter();
     new item_teleporter_pet();
+    new emo_teleporter_item_guard();
 }
