@@ -75,6 +75,7 @@ enum eServiceAction : uint32
     SVC_TRIAL_XP        = 13,
     SVC_HUNTER_PET      = 14, // summon the hunter pet vendor (sells permanent pets)
     SVC_TRANSMOG        = 15, // summon the transmogrification NPC
+    SVC_MOUNT_VENDOR    = 16, // summon the dragon turtle mount vendor (1 gold mounts)
 };
 
 // Profession submenu uses its own sender so its actions (indexes into
@@ -128,7 +129,9 @@ Lokacii pandariq [] = // key = i & Key
     {MENU_MAIN, MENU_ZONES_PANDARIA,    ICON_MENU,    "|TInterface/ICONS/achievement_zone_jadeforest:24:24|t|r|cff040414 Pandaria",         0, 85,  0, 0, 0, 0, 0, 0},
     {MENU_MAIN, MENU_DUNGEONS,          ICON_DUNGEON, "|TInterface/ICONS/INV_Misc_Key_02:24:24|t|r|cff040414 Dungeons",         0,  0,  0, 0, 0, 0, 0, 0},
     {MENU_MAIN, MENU_RAIDS,             ICON_DUNGEON, "|TInterface/ICONS/INV_Misc_Key_03:24:24|t|r|cff040414 Raids",            0,  0,  0, 0, 0, 0, 0, 0},
-    {MENU_MAIN, MENU_WORLD_BOSSES,      ICON_DUNGEON, "|TInterface/ICONS/Achievement_Boss_Anubarak:24:24|t|r|cff040414 World Bosses",     0,  0,  0, 0, 0, 0, 0, 0},
+    // World Bosses menu hidden for now: keep the enum and its rows below, but the
+    // entry is not offered until the encounters are live again.
+    // {MENU_MAIN, MENU_WORLD_BOSSES,      ICON_DUNGEON, "|TInterface/ICONS/Achievement_Boss_Anubarak:24:24|t|r|cff040414 World Bosses",     0,  0,  0, 0, 0, 0, 0, 0},
     {MENU_MAIN, MENU_SERVICES,          ICON_SERVICE, "|TInterface/ICONS/INV_Misc_Coin_01:24:24|t|r|cff040414 Services",         0,  0,  0, 0, 0, 0, 0, 0},
     {MENU_MAIN, MENU_PVP,               ICON_DUNGEON, "|TInterface/ICONS/Achievement_PVP_A_A:24:24|t|r|cff040414 PvP",              0,  0,  0, 0, 0, 0, 0, 0},
 
@@ -409,6 +412,7 @@ Lokacii pandariq [] = // key = i & Key
     {MENU_SERVICES, 0, ICON_SERVICE, "Trial Raid Buffs (1h)", 0, 0, 0, SVC_BASE + SVC_TRIAL_RAID,   0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Trial XP Boost (1h)",   0, 0, 0, SVC_BASE + SVC_TRIAL_XP,     0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Summon Hunter Pet Vendor", 0, 0, 0, SVC_BASE + SVC_HUNTER_PET, 0, 0, 0, 0},
+    {MENU_SERVICES, 0, ICON_SERVICE, "Summon Mount Vendor (1g mounts)", 0, 0, 0, SVC_BASE + SVC_MOUNT_VENDOR, 0, 0, 0, 0},
     {MENU_SERVICES, 0, ICON_SERVICE, "Summon Transmogrifier", 0, 0, 0, SVC_BASE + SVC_TRANSMOG, 0, 0, 0, 0},
     {MENU_SERVICES, MENU_SERVICES_PROFESSIONS, ICON_MENU, "Open profession", 0, 0, 0, 0, 0, 0, 0, 0},
     {MENU_SERVICES, MENU_SERVICES_BUFFS, ICON_MENU, "Buffs",       0, 0, 0, 0, 0, 0, 0, 0},
@@ -448,6 +452,10 @@ static constexpr uint32 TELEPORTER_ITEM_ENTRY = 900010;
 // creature_template entry created by mod_hunter_pet_vendor (data/sql/hunter_pet_vendor.sql).
 // Keep in sync if the module entry is changed.
 static constexpr uint32 HUNTER_PET_VENDOR_ENTRY = 900001;
+
+// Old Whitenose (Dragon Turtle Breeder): sells the 1 gold Pandaren dragon
+// turtle mounts, neutral faction, so new players of either side can use it.
+static constexpr uint32 MOUNT_VENDOR_ENTRY = 65068;
 
 // Transmogrification NPC (src/server/scripts/World/transmog_scripts.cpp), created by
 // sql/updates/world/2026_12_05_00_world_teleporter_services.sql.
@@ -672,6 +680,16 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
                 pPlayer->GetSession()->SendNotification("Transmogrifier summoned. Talk to it to change your gear appearance.");
             else
                 pPlayer->GetSession()->SendNotification("Failed to summon the transmogrifier.");
+            break;
+        }
+        case SVC_MOUNT_VENDOR:
+        {
+            // Old Whitenose (Dragon Turtle Breeder) sells the neutral Pandaren
+            // dragon turtle mounts for 1 gold each; handy for new characters.
+            if (SummonServiceNpc(pPlayer, MOUNT_VENDOR_ENTRY, 300000ms))
+                pPlayer->GetSession()->SendNotification("Mount vendor summoned for 5 minutes. Mounts cost 1 gold each.");
+            else
+                pPlayer->GetSession()->SendNotification("Failed to summon the mount vendor.");
             break;
         }
         default:
