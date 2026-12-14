@@ -2871,15 +2871,15 @@ Rate.Skill.Discovery = 1
 #                     1 - (Rate.Drop.Item.Referenced)
 #                     1 - (Rate.Drop.Money)
 
-Rate.Drop.Item.Poor             = 5
-Rate.Drop.Item.Normal           = 3
-Rate.Drop.Item.Uncommon         = 2
-Rate.Drop.Item.Rare             = 1
+Rate.Drop.Item.Poor             = 10
+Rate.Drop.Item.Normal           = 7
+Rate.Drop.Item.Uncommon         = 3
+Rate.Drop.Item.Rare             = 2
 Rate.Drop.Item.Epic             = 1
 Rate.Drop.Item.Legendary        = 1
 Rate.Drop.Item.Artifact         = 1
 Rate.Drop.Item.Referenced       = 1
-Rate.Drop.Money                 = 20
+Rate.Drop.Money                 = 5
 
 #
 #    Rate.Drop.Item.ReferencedAmount
@@ -2898,8 +2898,8 @@ Rate.Drop.Item.ReferencedAmount = 1
 #                     1 - (Rate.XP.Explore)
 
 Rate.XP.Kill    = 100
-Rate.XP.Quest   = 100
-Rate.XP.Explore = 20
+Rate.XP.Quest   = 10
+Rate.XP.Explore = 5
 
 #
 #    Rate.RepairCost
@@ -6177,12 +6177,12 @@ Rate.Premium.WeekendOnly = 1
 
 #    Premium multipliers: 1 = no bonus, 2 = double, and so on.
 
-Rate.XP.Kill.Premium = 2
-Rate.XP.Quest.Premium = 2
-Rate.XP.Explore.Premium = 2
-Rate.Reputation.Premium = 2
-Rate.Honor.Premium = 2
-Rate.XP.Gather = 1
+Rate.XP.Kill.Premium = 2.7
+Rate.XP.Quest.Premium = 1.6
+Rate.XP.Explore.Premium = 1.1
+Rate.Reputation.Premium = 1.2
+Rate.Honor.Premium = 1.2
+Rate.XP.Gather = 1.2
 
 Rate.Modw.InGame = 1
 
