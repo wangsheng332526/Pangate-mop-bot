@@ -8,7 +8,7 @@ the web ticket panel.
 
 | Command | Effect |
 |---|---|
-| `.stuck` | alive → nearest graveyard (fallback homebind); ghost → repop at nearest graveyard (no free resurrection, spirit healer still needed) |
+| `.stuck` | alive → nearest graveyard (fallback: default graveyard, then homebind); ghost → moved to nearest graveyard (no free resurrection, spirit healer still needed). Never rejected for a missing graveyard link. |
 | `.rez` | resurrects the caller only, at configurable health %, with optional resurrection sickness |
 
 Why these exist: the core `.unstuck` casts spell 7355, which the spell

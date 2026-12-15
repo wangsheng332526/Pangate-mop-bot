@@ -23,6 +23,7 @@
 #include "Battleground.h"
 #include "CellImpl.h"
 #include "ConditionMgr.h"
+#include "Config.h"
 #include "CreatureAI.h"
 #include "CreatureAIImpl.h"
 #include "CreatureGroups.h"
@@ -33,6 +34,7 @@
 #include "Formulas.h"
 #include "GridNotifiersImpl.h"
 #include "Group.h"
+#include "GuildMgr.h"
 #include "InstanceSaveMgr.h"
 #include "InstanceScript.h"
 #include "Log.h"
@@ -16256,6 +16258,129 @@ void Unit::Kill(Unit* victim, bool durabilityLoss, SpellInfo const* spellInfo)
                     }
 
             loot->generateMoneyLoot(minGold, maxGold);
+
+            // AutoLootGold: money-only auto loot (items stay manual), gated by range so a
+            // ranged kill from far away does not auto-loot. Overflow past the money cap is
+            // converted to shop gold tokens (110009-110014) instead of being lost.
+            if (loot->gold && player && player->IsAlive()
+                && sConfigMgr->GetBoolDefault("AutoLootGold.Enable", true)
+                && player->IsWithinDistInMap(creature, sConfigMgr->GetFloatDefault("AutoLootGold.Range", 5.0f)))
+            {
+                bool const overflowEnabled = sConfigMgr->GetBoolDefault("AutoLootGold.OverflowTokens", true);
+                int32 const overflowMinRaw = sConfigMgr->GetIntDefault("AutoLootGold.OverflowMinGold", 1000);
+                uint32 const overflowMinGold = overflowMinRaw < 1000 ? 1000 : (overflowMinRaw > 150000 ? 150000 : uint32(overflowMinRaw));
+                static constexpr uint32 GoldTokenGold[6] = { 150000, 80000, 30000, 10000, 5000, 1000 };
+                static constexpr uint32 GoldTokenItem[6] = { 110014, 110013, 110012, 110011, 110010, 110009 };
+                // Same cap Player.cpp keeps file-local (MAX_MONEY_AMOUNT).
+                constexpr uint64 MaxMoneyAmount = 99999999999ULL;
+
+                // Returns how much of 'amount' was consumed (money added + token value);
+                // 'moneyAdded' receives the part that went into the money purse.
+                auto addGold = [&](Player* target, uint32 amount, uint32& moneyAdded) -> uint32
+                {
+                    moneyAdded = 0;
+                    uint32 consumed = 0;
+
+                    uint64 const room = MaxMoneyAmount > target->GetMoney() ? MaxMoneyAmount - target->GetMoney() : 0;
+                    uint32 const added = amount < room ? amount : uint32(room);
+                    if (added && target->ModifyMoney(int64(added), false))
+                    {
+                        moneyAdded = added;
+                        consumed = added;
+                        target->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_MONEY, added);
+                        if (Guild* guild = sGuildMgr->GetGuildById(target->GetGuildId()))
+                            if (uint32 guildGold = CalculatePct(added, target->GetTotalAuraModifier(SPELL_AURA_DEPOSIT_BONUS_MONEY_IN_GUILD_BANK_ON_LOOT)))
+                                if (WorldSession* guildSession = player->GetSession()) // same session the manual loot passes
+                                    guild->HandleMemberDepositMoney(guildSession, uint64(guildGold), true);
+                    }
+
+                    uint32 leftover = amount - consumed;
+                    if (overflowEnabled)
+                    {
+                        uint32 const minCopper = overflowMinGold * 10000u;
+                        uint32 converted = 0;
+                        while (leftover >= minCopper)
+                        {
+                            bool didConvert = false;
+                            for (uint32 i = 0; i < 6; ++i)
+                            {
+                                uint32 const tokenCopper = GoldTokenGold[i] * 10000u;
+                                if (tokenCopper <= leftover && GoldTokenGold[i] >= overflowMinGold)
+                                {
+                                    if (target->AddItem(GoldTokenItem[i], 1))
+                                    {
+                                        consumed += tokenCopper;
+                                        leftover -= tokenCopper;
+                                        converted += tokenCopper;
+                                        didConvert = true;
+                                    }
+                                    break;
+                                }
+                            }
+                            if (!didConvert)
+                                break;
+                        }
+                        // Only real players read chat; bot sessions would just burn a packet.
+                        if (converted && target->GetSession() && !target->GetSession()->IsBot())
+                            ChatHandler(target->GetSession()).PSendSysMessage("|cff40c040AutoLoot|r: %ug of overflow gold was converted into shop gold tokens.", converted / 10000u);
+                    }
+
+                    return consumed;
+                };
+
+                uint32 const gold = loot->gold;
+                uint32 consumed = 0;
+
+                bool handled = false;
+                if (sConfigMgr->GetBoolDefault("AutoLootGold.GroupShare", true))
+                    if (Group* group = player->GetGroup())
+                    {
+                        std::vector<Player*> playersNear;
+                        for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+                            if (Player* member = itr->GetSource())
+                                if (player->IsAtGroupRewardDistance(member))
+                                    playersNear.push_back(member);
+
+                        if (!playersNear.empty())
+                        {
+                            handled = true;
+                            uint32 const share = gold / uint32(playersNear.size());
+                            for (Player* member : playersNear)
+                            {
+                                uint32 moneyAdded = 0;
+                                consumed += addGold(member, share, moneyAdded);
+                                if (moneyAdded && member->GetSession())
+                                {
+                                    WorldPacket data(SMSG_LOOT_MONEY_NOTIFY, 4 + 1);
+                                    data.WriteBit(playersNear.size() <= 1);
+                                    data.FlushBits();
+                                    data << moneyAdded;
+                                    member->GetSession()->SendPacket(&data);
+                                }
+                            }
+                        }
+                    }
+
+                if (!handled)
+                {
+                    uint32 moneyAdded = 0;
+                    consumed = addGold(player, gold, moneyAdded);
+                    if (moneyAdded && player->GetSession())
+                    {
+                        WorldPacket data(SMSG_LOOT_MONEY_NOTIFY, 4 + 1);
+                        data.WriteBit(1);
+                        data.FlushBits();
+                        data << moneyAdded;
+                        player->GetSession()->SendPacket(&data);
+                    }
+                }
+
+                loot->gold = gold - consumed;
+                // Hide the corpse money only when all of it was taken; a leftover that failed
+                // (money cap, full bags) stays lootable by hand, as it did before.
+                if (!loot->gold)
+                    loot->NotifyMoneyRemoved();
+            }
         }
 
         player->RewardPlayerAndGroupAtKill(victim, false);

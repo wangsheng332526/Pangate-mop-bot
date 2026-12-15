@@ -24,8 +24,10 @@
 #include "MoveSpline.h"
 #include "MoveSplineInit.h"
 #include "PathGenerator.h"
+#include "Player.h"
 #include "Unit.h"
 #include "Util.h"
+#include "WorldSession.h"
 
 static bool HasLostTarget(Unit* owner, Unit* target)
 {
@@ -121,6 +123,13 @@ bool ChaseMovementGenerator::Update(Unit* owner, uint32 diff)
     float const maxTarget = _range ? _range->MaxTolerance + hitboxSum : CONTACT_DISTANCE + hitboxSum;
     Optional<ChaseAngle> angle = mutualChase ? Optional<ChaseAngle>() : _angle;
 
+    // A bot and the creature it fights chase each other with the same narrow distance band. When they met
+    // too close both stepped back at once, each to the right distance from where the other stood, so they
+    // ended too far apart, stepped in again, and hopped back and forth for the rest of the fight. The bot
+    // keeps its place; the creature makes the correction, as it does against a real player.
+    bool const botHolds = mutualChase && target->GetTypeId() == TYPEID_UNIT && owner->GetTypeId() == TYPEID_PLAYER
+        && owner->ToPlayer()->GetSession() && owner->ToPlayer()->GetSession()->IsBot();
+
     // periodically check if we're already in the expected range...
     _rangeCheckTimer.Update(diff);
     if (_rangeCheckTimer.Passed())
@@ -156,7 +165,7 @@ bool ChaseMovementGenerator::Update(Unit* owner, uint32 diff)
     {
         _lastTargetPosition = target->GetPosition();
         _mutualChase = mutualChase;
-        if (owner->HasUnitState(UNIT_STATE_CHASE_MOVE) || !PositionOkay(owner, target, minRange, maxRange, angle))
+        if (owner->HasUnitState(UNIT_STATE_CHASE_MOVE) || !PositionOkay(owner, target, botHolds ? Optional<float>() : Optional<float>(minRange), maxRange, angle))
         {
             Creature* const cOwner = owner->ToCreature();
             // can we get to the target?

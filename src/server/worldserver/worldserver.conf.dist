@@ -1304,10 +1304,12 @@ Command.LookupMaxResults = 0
 #
 #    TicketSystem
 #        Description: Allow/disallow sending new GM tickets.
+#                     This realm routes all support (including top-ups) through the
+#                     web panel, so in-game tickets stay disabled.
 #        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 
-TicketSystem.GMTickets = 1
+TicketSystem.GMTickets = 0
 
 #
 #    FeedBackSystem
@@ -1315,7 +1317,7 @@ TicketSystem.GMTickets = 1
 #        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 
-TicketSystem.FeedBackTickets = 1
+TicketSystem.FeedBackTickets = 0
 
 #
 #     DungeonFinder.OptionsMask
@@ -1572,6 +1574,39 @@ AutoAFK.KickAfterMinutes = 30
 #        Default:     1 - (Enabled)
 #
 AutoAFK.NotifyGMs = 1
+
+#    AutoLootGold.Enable
+#        Description: Automatically loot money (gold/silver/copper) from killed creatures
+#                     when the corpse is within AutoLootGold.Range. Items stay manual.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.Enable = 1
+
+#    AutoLootGold.Range
+#        Description: Max distance (yards) for money auto-loot; 5 matches manual loot range.
+#        Default:     5
+#
+AutoLootGold.Range = 5
+
+#    AutoLootGold.GroupShare
+#        Description: Split auto-looted money among group members in reward range.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.GroupShare = 1
+
+#    AutoLootGold.OverflowTokens
+#        Description: When money would exceed the cap, convert the overflow into shop gold
+#                     tokens (items 110009-110014) instead of leaving it on the corpse.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.OverflowTokens = 1
+
+#    AutoLootGold.OverflowMinGold
+#        Description: Minimum overflow (gold) converted to a token; smaller remainders stay
+#                     on the corpse.
+#        Default:     1000
+#
+AutoLootGold.OverflowMinGold = 1000
 
 ###################################################################################################
 
@@ -1830,10 +1865,10 @@ Skip.Pandaren.Start.Announce.Enable = 1
 # ANNOUNCE / NAME FILTER / PROTECTED ZONE
 #
 #    Announce.Enable
-#        Description: Enable custom announcements / welcome.
-#        Default:     0 - (Disabled; the core AutoBroadcast handles announcements)
+#        Description: Enable custom announcements / welcome / login announcer.
+#        Default:     1 - (Enabled)
 #
-Announce.Enable = 0
+Announce.Enable = 1
 
 #    Announce.IntervalMinutes
 #        Description: Interval (minutes) between rotating announcements.
@@ -1841,11 +1876,53 @@ Announce.Enable = 0
 #
 Announce.IntervalMinutes = 15
 
+#    Announce.Screen
+#        Description: Show rotating announcements as a large on-screen banner
+#                     (SMSG_NOTIFICATION) instead of a chat line.
+#        Default:     1 - (on-screen banner)
+#
+Announce.Screen = 1
+
 #    Announce.Welcome
-#        Description: Message sent to a player on login.
-#        Default:     0 - (empty)
+#        Description: Chat line sent to a player on login.
+#        Default:     (empty)
 #
 Announce.Welcome = Welcome to Lotus !!
+
+#    Announce.Welcome.1 .. Announce.Welcome.10
+#        Description: Extra welcome chat lines, shown after Announce.Welcome.
+#        Default:     (empty)
+#
+#Announce.Welcome.1 = Type #world <text> to talk to the whole realm.
+#Announce.Welcome.2 = .stuck / .rez are self-service; money issues go to the website.
+
+#    Announce.Welcome.Title
+#        Description: Large on-screen banner shown on login (empty = no banner).
+#        Default:     (empty)
+#
+Announce.Welcome.Title = Welcome to Lotus
+
+#    Announce.Login.Enable / Announce.Login.Message
+#        Description: Tell the realm when a player logs in. %s is replaced with the
+#                     class-coloured, clickable player name; the player himself is skipped.
+#        Default:     1 / (empty)
+#
+Announce.Login.Enable = 1
+Announce.Login.Message = |cff00ff00[World]|r %s has entered the world.
+
+#    Announce.Logout.Enable / Announce.Logout.Message
+#        Description: Same for logout.
+#        Default:     0 / (empty)
+#
+Announce.Logout.Enable = 0
+Announce.Logout.Message = |cffff6060[World]|r %s has left the world.
+
+#    Announce.FirstLogin.Message
+#        Description: Line used instead of Announce.Login.Message the first time a
+#                     character logs in. Empty = use Announce.Login.Message.
+#        Default:     (empty)
+#
+Announce.FirstLogin.Message = |cffffd700[World]|r %s has joined the realm!
 
 #    Announce.Message.1
 #        Description: Rotating world announcement (1-20 supported).
@@ -1858,6 +1935,32 @@ Announce.Message.1 = The Horde and Alliance have declared war on the Burning Leg
 #        Default:     (empty)
 #
 Announce.Message.2 = Reminder: world boss respawns are scheduled hourly.
+
+#    WorldChat.Enable
+#        Description: Enable world chat typed straight into the normal chat box:
+#                     "#world <text>" or the short alias "#w <text>". No /join needed.
+#        Default:     1 - (Enabled)
+#
+WorldChat.Enable = 1
+
+#    WorldChat.MinLevel
+#        Description: Minimum character level allowed to speak in world chat.
+#        Default:     10
+#
+WorldChat.MinLevel = 10
+
+#    WorldChat.CooldownSeconds
+#        Description: Per-account cooldown between world messages (0 = off).
+#                     The same line repeated within 30 s is dropped silently.
+#        Default:     5
+#
+WorldChat.CooldownSeconds = 5
+
+#    WorldChat.MaxLength
+#        Description: Maximum message length in bytes (0 = unlimited).
+#        Default:     255
+#
+WorldChat.MaxLength = 255
 
 #    NameFilter.Enable
 #        Description: Enable name filter (login check against NameFilter.Words).
@@ -1975,6 +2078,39 @@ AutoAFK.KickAfterMinutes = 30
 #        Default:     1 - (Enabled)
 #
 AutoAFK.NotifyGMs = 1
+
+#    AutoLootGold.Enable
+#        Description: Automatically loot money (gold/silver/copper) from killed creatures
+#                     when the corpse is within AutoLootGold.Range. Items stay manual.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.Enable = 1
+
+#    AutoLootGold.Range
+#        Description: Max distance (yards) for money auto-loot; 5 matches manual loot range.
+#        Default:     5
+#
+AutoLootGold.Range = 5
+
+#    AutoLootGold.GroupShare
+#        Description: Split auto-looted money among group members in reward range.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.GroupShare = 1
+
+#    AutoLootGold.OverflowTokens
+#        Description: When money would exceed the cap, convert the overflow into shop gold
+#                     tokens (items 110009-110014) instead of leaving it on the corpse.
+#        Default:     1 - (Enabled)
+#
+AutoLootGold.OverflowTokens = 1
+
+#    AutoLootGold.OverflowMinGold
+#        Description: Minimum overflow (gold) converted to a token; smaller remainders stay
+#                     on the corpse.
+#        Default:     1000
+#
+AutoLootGold.OverflowMinGold = 1000
 
 ###################################################################################################
 
@@ -2239,10 +2375,10 @@ Skip.Pandaren.Start.Announce.Enable = 1
 # ANNOUNCE / NAME FILTER / PROTECTED ZONE
 #
 #    Announce.Enable
-#        Description: Enable custom announcements / welcome.
-#        Default:     0 - (Disabled; the core AutoBroadcast handles announcements)
+#        Description: Enable custom announcements / welcome / login announcer.
+#        Default:     1 - (Enabled)
 #
-Announce.Enable = 0
+Announce.Enable = 1
 
 #    Announce.IntervalMinutes
 #        Description: Interval (minutes) between rotating announcements.
@@ -2250,11 +2386,53 @@ Announce.Enable = 0
 #
 Announce.IntervalMinutes = 15
 
+#    Announce.Screen
+#        Description: Show rotating announcements as a large on-screen banner
+#                     (SMSG_NOTIFICATION) instead of a chat line.
+#        Default:     1 - (on-screen banner)
+#
+Announce.Screen = 1
+
 #    Announce.Welcome
-#        Description: Message sent to a player on login.
-#        Default:     0 - (empty)
+#        Description: Chat line sent to a player on login.
+#        Default:     (empty)
 #
 Announce.Welcome = Welcome to Lotus !!
+
+#    Announce.Welcome.1 .. Announce.Welcome.10
+#        Description: Extra welcome chat lines, shown after Announce.Welcome.
+#        Default:     (empty)
+#
+#Announce.Welcome.1 = Type #world <text> to talk to the whole realm.
+#Announce.Welcome.2 = .stuck / .rez are self-service; money issues go to the website.
+
+#    Announce.Welcome.Title
+#        Description: Large on-screen banner shown on login (empty = no banner).
+#        Default:     (empty)
+#
+Announce.Welcome.Title = Welcome to Lotus
+
+#    Announce.Login.Enable / Announce.Login.Message
+#        Description: Tell the realm when a player logs in. %s is replaced with the
+#                     class-coloured, clickable player name; the player himself is skipped.
+#        Default:     1 / (empty)
+#
+Announce.Login.Enable = 1
+Announce.Login.Message = |cff00ff00[World]|r %s has entered the world.
+
+#    Announce.Logout.Enable / Announce.Logout.Message
+#        Description: Same for logout.
+#        Default:     0 / (empty)
+#
+Announce.Logout.Enable = 0
+Announce.Logout.Message = |cffff6060[World]|r %s has left the world.
+
+#    Announce.FirstLogin.Message
+#        Description: Line used instead of Announce.Login.Message the first time a
+#                     character logs in. Empty = use Announce.Login.Message.
+#        Default:     (empty)
+#
+Announce.FirstLogin.Message = |cffffd700[World]|r %s has joined the realm!
 
 #    Announce.Message.1
 #        Description: Rotating world announcement (1-20 supported).
@@ -2267,6 +2445,32 @@ Announce.Message.1 = The Horde and Alliance have declared war on the Burning Leg
 #        Default:     (empty)
 #
 Announce.Message.2 = Reminder: world boss respawns are scheduled hourly.
+
+#    WorldChat.Enable
+#        Description: Enable world chat typed straight into the normal chat box:
+#                     "#world <text>" or the short alias "#w <text>". No /join needed.
+#        Default:     1 - (Enabled)
+#
+WorldChat.Enable = 1
+
+#    WorldChat.MinLevel
+#        Description: Minimum character level allowed to speak in world chat.
+#        Default:     10
+#
+WorldChat.MinLevel = 10
+
+#    WorldChat.CooldownSeconds
+#        Description: Per-account cooldown between world messages (0 = off).
+#                     The same line repeated within 30 s is dropped silently.
+#        Default:     5
+#
+WorldChat.CooldownSeconds = 5
+
+#    WorldChat.MaxLength
+#        Description: Maximum message length in bytes (0 = unlimited).
+#        Default:     255
+#
+WorldChat.MaxLength = 255
 
 #    NameFilter.Enable
 #        Description: Enable name filter (login check against NameFilter.Words).

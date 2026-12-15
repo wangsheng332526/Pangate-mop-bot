@@ -24,6 +24,7 @@
 #include "Log.h"
 #include "Opcodes.h"
 #include "Spell.h"
+#include "SpellDefines.h"
 #include "ObjectAccessor.h"
 #include "CreatureAI.h"
 #include "Util.h"
@@ -1375,6 +1376,12 @@ void WorldSession::HandlePetCastSpellOpcode(WorldPacket& recvPacket)
     Unit* unit_target = targetGUID ? ObjectAccessor::GetUnit(*_player, targetGUID) : nullptr;
     if (!unit_target && caster->GetVehicleKit() && caster->GetVehicleKit()->GetPassenger(0))
         unit_target = caster->GetVehicleKit()->GetPassenger(0);
+    // A spell whose only unit target is the vehicle's own passenger and is cast by a player riding that
+    // vehicle takes the player when no aboard passenger was given: nothing selected with seat 0 empty
+    // (Lucien's Search Cloud, driven from seat 2: "No target"), or a selected unit that is not aboard.
+    if (caster->GetVehicleKit() && (spellInfo->GetExplicitTargetMask() & TARGET_FLAG_UNIT_MASK) == TARGET_FLAG_UNIT_PASSENGER
+        && (!unit_target || !unit_target->IsOnVehicle(caster)) && _player->IsOnVehicle(caster))
+        unit_target = _player;
     SpellCastResult result = spell->CheckPetCast(unit_target ? unit_target : nullptr);
 
     if (result == SPELL_CAST_OK)

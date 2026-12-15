@@ -4,6 +4,10 @@ MoP 5.4.8 (18414) C++17/20 core (`worldserver`/`authserver`) + `mod_playerbots`.
 
 ## Rules
 ## Core Rules
+## 1. KOMUNIKASI & HEMAT TOKEN (WAJIB)
+- **NOL BASA-BASI:** Dilarang menulis kalimat pembuka atau penutup. Langsung gunakan tool.
+- **MINIMAL CONTEXT READ:** Jangan pernah membaca seluruh file besar (seperti `SpellMgr.cpp` atau `Player.cpp`). Selalu gunakan `grep` / pencarian baris spesifik sebelum membaca.
+- **LAPORAN SINGKAT:** Maksimal 3 poin ringkas setelah selesai.
 - **Stack:** C++ (TrinityCore/SkyFire-style 5.4.8 build 18414), SQL (`world`, `characters`, `auth`), CMake.
 - **Token Economy:** Never dump full `.cpp`/`.h` files >200 lines. Grep first, read targeted line slices only, output concise diffs without conversational filler.
 - **Safety:** Validate pointers (`Unit*`, `Player*`, `Creature*`), store `ObjectGuid` instead of raw pointers across ticks, keep SQL idempotent (`DELETE` + `INSERT`).

@@ -2,8 +2,8 @@
  * mod_selfservice -- player self-service for realms without staff online.
  *
  * Commands (SEC_PLAYER):
- *   .stuck   alive  -> nearest graveyard (fallback: homebind)
- *            ghost  -> repop at nearest graveyard, no free resurrection
+ *   .stuck   alive  -> nearest graveyard (fallback: default graveyard, homebind)
+ *            ghost  -> moved to nearest graveyard, no free resurrection
  *   .rez     self resurrection, long cooldown + optional resurrection sickness
  *
  * Why the core commands are not used:
@@ -33,6 +33,8 @@
 #include "DBCStores.h"
 #include "Battleground.h"
 #include "DatabaseEnv.h"
+#include "Opcodes.h"
+#include "WorldPacket.h"
 
 #include <algorithm>
 #include <ctime>
@@ -129,6 +131,32 @@ namespace SelfService
         CharacterDatabase.CommitTransaction(trans);
     }
 
+    // Fallback ladder for areas without a linked graveyard: closest graveyard
+    // (same lookup Player::RepopAtGraveyard performs), then the core default
+    // graveyard. Returns nullptr only when even the default entry is missing
+    // from DBC. 'isDefault' marks the fallback entry.
+    WorldSafeLocsEntry const* FindRescueGraveyard(Player* player, bool& isDefault)
+    {
+        isDefault = false;
+        if (WorldSafeLocsEntry const* gy = sObjectMgr->GetClosestGraveYard(*player, player->GetTeam(), player))
+            return gy;
+        isDefault = true;
+        return sObjectMgr->GetDefaultGraveYard(player->GetTeam());
+    }
+
+    bool TeleportToGraveyard(Player* player, WorldSafeLocsEntry const* gy)
+    {
+        if (!gy)
+            return false;
+        float const* orientation = sObjectMgr->GetGraveyardOrientation(gy->ID);
+        if (!player->TeleportTo(gy->map_id, gy->x, gy->y, gy->z, orientation ? *orientation : player->GetOrientation()))
+            return false;
+        // Player::RepopAtGraveyard clears this too; without it a body that fell through the
+        // world stays flagged as out of bounds on the client after the rescue.
+        player->RemoveFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_FLAGS_IS_OUT_OF_BOUNDS);
+        return true;
+    }
+
     bool HandleStuck(ChatHandler* handler, char const* /*args*/)
     {
         Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
@@ -159,13 +187,6 @@ namespace SelfService
             return true;
         }
 
-        // Ghosts with no graveyard cannot be moved; reject before consuming the cooldown.
-        if (!player->IsAlive() && !sObjectMgr->GetClosestGraveYard(*player, player->GetTeam(), player))
-        {
-            handler->PSendSysMessage("|cffff6060SelfService|r: no graveyard found for this area, please contact a GM.");
-            return true;
-        }
-
         uint32 remaining = 0;
         if (!PassesCooldown(player->GetSession()->GetAccountId(), false, remaining))
         {
@@ -173,32 +194,70 @@ namespace SelfService
             return true;
         }
 
-        // Alive players are moved to the closest graveyard instead of homebind: a
-        // rescue should not double as a free hearthstone.
+        // Alive players go to the closest graveyard instead of homebind: a rescue
+        // should not double as a free hearthstone. Ghosts are only moved, never
+        // resurrected -- Player::RepopAtGraveyard auto-revives in AREA_FLAG_NEED_FLY
+        // zones, which would turn .stuck into a free .rez bypassing its cooldown.
+        // No graveyard linked for this area? Fall back to the core default
+        // graveyard, then homebind; a player is never rejected to a GM ticket.
         if (!player->IsAlive())
         {
-            // Player::RepopAtGraveyard auto-revives ghosts in AREA_FLAG_NEED_FLY
-            // zones and below the zone floor (Player.cpp:5616), which would turn
-            // .stuck into a free .rez that bypasses its cooldown. Move the corpse
-            // the same way the core does, but never resurrect.
-            if (!sObjectMgr->GetClosestGraveYard(*player, player->GetTeam(), player))
+            bool isDefault = false;
+            if (WorldSafeLocsEntry const* gy = FindRescueGraveyard(player, isDefault))
             {
-                handler->PSendSysMessage("|cffff6060SelfService|r: no graveyard found for this area, please contact a GM.");
-                return true;
+                if (!isDefault)
+                {
+                    // Core path: stops the death timer and shows the spirit healer
+                    // location, without resurrecting (autoRevive = false).
+                    player->RepopAtGraveyard(false);
+                    AuditLog(player, "stuck", "ghost:graveyard");
+                    handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard. Use a spirit healer to resurrect.");
+                    return true;
+                }
+
+                if (TeleportToGraveyard(player, gy))
+                {
+                    if (WorldSession* session = player->GetSession())
+                    {
+                        WorldPacket data(SMSG_DEATH_RELEASE_LOC, 4 * 4);
+                        data << gy->map_id;
+                        data << gy->y;
+                        data << gy->x;
+                        data << gy->z;
+                        session->SendPacket(&data);
+                    }
+                    AuditLog(player, "stuck", "ghost:graveyard-default");
+                    handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard. Use a spirit healer to resurrect.");
+                    return true;
+                }
             }
 
-            player->RepopAtGraveyard(false);
-            AuditLog(player, "stuck", "ghost:graveyard");
-            handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard. Use a spirit healer to resurrect.");
-        }
-        else if (sObjectMgr->GetClosestGraveYard(*player, player->GetTeam(), player))
-        {
-            player->RepopAtGraveyard();
-            AuditLog(player, "stuck", "alive:graveyard");
-            handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard.");
+            player->TeleportTo(player->m_homebindMapId, player->m_homebindX, player->m_homebindY,
+                player->m_homebindZ, player->GetOrientation());
+            AuditLog(player, "stuck", "ghost:homebind");
+            handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to your homebind location. You are still dead; find a spirit healer there.");
         }
         else
         {
+            bool isDefault = false;
+            if (WorldSafeLocsEntry const* gy = FindRescueGraveyard(player, isDefault))
+            {
+                if (!isDefault)
+                {
+                    player->RepopAtGraveyard();
+                    AuditLog(player, "stuck", "alive:graveyard");
+                    handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard.");
+                    return true;
+                }
+
+                if (TeleportToGraveyard(player, gy))
+                {
+                    AuditLog(player, "stuck", "alive:graveyard-default");
+                    handler->PSendSysMessage("|cff40c040SelfService|r: you were moved to the nearest graveyard.");
+                    return true;
+                }
+            }
+
             player->TeleportTo(player->m_homebindMapId, player->m_homebindX, player->m_homebindY,
                 player->m_homebindZ, player->GetOrientation());
             AuditLog(player, "stuck", "alive:homebind");
