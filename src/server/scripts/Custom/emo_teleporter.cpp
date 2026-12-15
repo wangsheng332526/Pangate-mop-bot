@@ -2,6 +2,10 @@
 #include "ScriptPCH.h"
 #include "SpellMgr.h"
 #include "Bag.h"
+#include "DatabaseEnv.h"
+
+#include <mutex>
+#include <unordered_map>
 
 struct struktura
 {
@@ -114,7 +118,7 @@ static const ProfessionOpening profession_opening[] =
 
 static constexpr uint32 PROFESSION_OPEN_COUNT = sizeof(profession_opening) / sizeof(*profession_opening);
 
-// Opening a profession costs 200 silver (2000 copper).
+// Opening a profession costs 20 silver (2000 copper).
 static constexpr uint32 PROFESSION_OPEN_COST = 2000;
 
 //	{menu_id, next_menu_id, icon, name, cost, level, faction, map, x, y, z, o}
@@ -466,8 +470,11 @@ static constexpr uint32 TRANSMOG_NPC_ENTRY = 190011;
 #define ERROR_COMBAT	"|cffff0000You are in combat|r"
 #define ERROR_NO_GOLD	"|cffff0000Not enough gold|r"
 
-bool Custom_FactCheck (Player* pPlayer, unsigned char Key)
+bool Custom_FactCheck (Player* pPlayer, uint32 Key)
 {
+    if (Key >= TELEPORT_COUNT)
+        return false;
+
     uint32 Fact = pPlayer->GetTeam();
     bool Show = false;
     switch (pandariq[Key].faction)
@@ -573,10 +580,107 @@ static bool IsAnyItemDamaged(Player* player)
     return false;
 }
 
-// Service rows: pay the row cost, then apply the action. Repair is a flat fee (1 gold).
+static bool IsTrialAction(uint32 action)
+{
+    return action == SVC_TRIAL_FLASHS || action == SVC_TRIAL_RAID || action == SVC_TRIAL_XP;
+}
+
+static uint8 TrialBit(uint32 action)
+{
+    switch (action)
+    {
+        case SVC_TRIAL_FLASHS: return 1;
+        case SVC_TRIAL_RAID:   return 2;
+        case SVC_TRIAL_XP:     return 4;
+        default:               return 0;
+    }
+}
+
+namespace TrialState
+{
+    std::mutex Mutex;
+    std::unordered_map<uint32, uint8> UsedMask;
+
+    uint8 GetMask(uint32 guid)
+    {
+        std::lock_guard<std::mutex> lock(Mutex);
+        auto itr = UsedMask.find(guid);
+        return itr != UsedMask.end() ? itr->second : 0;
+    }
+
+    void SetMask(uint32 guid, uint8 mask)
+    {
+        std::lock_guard<std::mutex> lock(Mutex);
+        UsedMask[guid] = mask;
+    }
+
+    void Load(Player* player)
+    {
+        if (!player)
+            return;
+        uint32 guid = player->GetGUID().GetCounter();
+        uint8 mask = 0;
+        if (QueryResult result = CharacterDatabase.PQuery("SELECT `mask` FROM `character_trial_used` WHERE `guid` = %u", guid))
+            mask = (*result)[0].GetUInt8();
+        SetMask(guid, mask);
+    }
+
+    void Unload(Player* player)
+    {
+        if (!player)
+            return;
+        std::lock_guard<std::mutex> lock(Mutex);
+        UsedMask.erase(player->GetGUID().GetCounter());
+    }
+}
+
+static bool IsTrialActionUsed(Player* player, uint32 action)
+{
+    if (!player)
+        return false;
+    uint8 bit = TrialBit(action);
+    if (!bit)
+        return false;
+    return (TrialState::GetMask(player->GetGUID().GetCounter()) & bit) != 0;
+}
+
+static void MarkTrialActionUsed(Player* player, uint32 action)
+{
+    if (!player)
+        return;
+    uint8 bit = TrialBit(action);
+    if (!bit)
+        return;
+    uint32 guid = player->GetGUID().GetCounter();
+    uint8 mask = TrialState::GetMask(guid) | bit;
+    TrialState::SetMask(guid, mask);
+    CharacterDatabase.PExecute(
+        "INSERT INTO `character_trial_used` (`guid`, `mask`) VALUES (%u, %u) "
+        "ON DUPLICATE KEY UPDATE `mask` = VALUES(`mask`)",
+        guid, uint32(mask));
+}
+
+static void ApplyTrialAuras(Player* player, std::vector<uint32> const& spells)
+{
+    for (uint32 spell : spells)
+    {
+        if (player->HasAura(spell))
+            continue; // trial already active
+        if (Aura* aura = player->AddAura(spell, player))
+        {
+            aura->RefreshTimers(false);
+            aura->SetMaxDuration(3600000); // 1 hour in ms
+            aura->SetDuration(3600000, false);
+        }
+    }
+    player->SaveToDB();
+}
+
+// Service rows: validate first, charge only when the service can run, then apply.
 void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
 {
     uint32 action = pandariq[i].map - SVC_BASE;
+    uint32 cost = pandariq[i].cost;
     pPlayer->CLOSE_GOSSIP_MENU();
 
     if (pPlayer->IsInCombat())
@@ -584,6 +688,24 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
         pPlayer->GetSession()->SendNotification("%s", ERROR_COMBAT);
         return;
     }
+
+    if (IsTrialAction(action) && IsTrialActionUsed(pPlayer, action))
+    {
+        pPlayer->GetSession()->SendNotification("You have already used this trial.");
+        return;
+    }
+
+    if (!pPlayer->HasEnoughMoney(static_cast<uint64>(cost)))
+    {
+        pPlayer->GetSession()->SendNotification("%s", ERROR_NO_GOLD);
+        return;
+    }
+
+    auto pay = [&]()
+    {
+        if (cost)
+            pPlayer->ModifyMoney(-static_cast<int64>(cost));
+    };
 
     if (action == SVC_REPAIR)
     {
@@ -594,46 +716,49 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             return;
         }
 
-        if (!pPlayer->HasEnoughMoney(static_cast<uint64>(pandariq[i].cost)))
-        {
-            pPlayer->GetSession()->SendNotification("%s", ERROR_NO_GOLD);
-            return;
-        }
-
-        pPlayer->ModifyMoney(-static_cast<int64>(pandariq[i].cost));
+        pay();
         pPlayer->DurabilityRepairAll(false, 1.0f, false);
         pPlayer->GetSession()->SendNotification("Repaired all items for 1 gold.");
         return;
     }
 
-    if (!pPlayer->HasEnoughMoney(static_cast<uint64>(pandariq[i].cost)))
-    {
-        pPlayer->GetSession()->SendNotification("%s", ERROR_NO_GOLD);
-        return;
-    }
-    pPlayer->ModifyMoney(-static_cast<int64>(pandariq[i].cost));
-
     switch (action)
     {
         case SVC_HEAL:
+            if (!pPlayer->IsAlive())
+            {
+                pPlayer->GetSession()->SendNotification("You are dead.");
+                return;
+            }
+            pay();
             pPlayer->SetFullHealth();
             break;
         case SVC_RESURRECT_SICK:
+            if (!pPlayer->HasAura(15007))
+            {
+                pPlayer->GetSession()->SendNotification("You do not have resurrection sickness.");
+                return;
+            }
+            pay();
             pPlayer->RemoveAurasDueToSpell(15007);
             break;
         case SVC_MAX_SKILL:
+            pay();
             pPlayer->UpdateSkillsToMaxSkillsForLevel();
             break;
         case SVC_RIDING:
+            pay();
             for (uint32 spell : { 33388u, 33391u, 34090u, 34091u, 90265u })
                 pPlayer->LearnSpell(spell, false);
             break;
         case SVC_RAID_BUFFS:
+            pay();
             for (uint32 spell : { 21562u, 1126u, 1459u, 19740u, 6673u })
                 pPlayer->AddAura(spell, pPlayer);
             break;
         case SVC_OPEN_GLYPHS:
         {
+            pay();
             if (auto glyphs = sSpellMgr->GetGlyphsForClass(pPlayer->GetClass()))
                 for (uint32 spell : *glyphs)
                     if (!pPlayer->HasSpell(spell))
@@ -643,48 +768,24 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             break;
         }
         case SVC_TRIAL_FLASHS:
-        {
-            std::vector<uint32> spells = { 105689u, 105691u, 105696u, 105694u, 104273u };
-            for (uint32 spell : spells)
-            {
-                if (pPlayer->HasAura(spell))
-                    continue; // trial already active
-                Aura* aura = pPlayer->AddAura(spell, pPlayer);
-                aura->SetDuration(3600, false);
-                aura->RefreshTimers(false);
-            }
-            pPlayer->SaveToDB();
+            pay();
+            ApplyTrialAuras(pPlayer, { 105689u, 105691u, 105696u, 105694u, 104273u });
+            MarkTrialActionUsed(pPlayer, action);
             pPlayer->GetSession()->SendNotification("Trial buffs applied for 1 hour.");
             break;
-        }
         case SVC_TRIAL_RAID:
-        {
-            std::vector<uint32> spells = { 21562u, 1126u, 1459u, 19740u, 6673u };
-            for (uint32 spell : spells)
-            {
-                if (pPlayer->HasAura(spell))
-                    continue; // trial already active
-                Aura* aura = pPlayer->AddAura(spell, pPlayer);
-                aura->SetDuration(3600, false);
-                aura->RefreshTimers(false);
-            }
-            pPlayer->SaveToDB();
+            pay();
+            ApplyTrialAuras(pPlayer, { 21562u, 1126u, 1459u, 19740u, 6673u });
+            MarkTrialActionUsed(pPlayer, action);
             pPlayer->GetSession()->SendNotification("Trial raid buffs applied for 1 hour.");
             break;
-        }
         case SVC_TRIAL_XP:
-        {
             // 127250 - Ancient Knowledge (SPELL_AURA_MOD_XP_PCT) = XP boost aura.
-            if (!pPlayer->HasAura(127250))
-            {
-                Aura* aura = pPlayer->AddAura(127250, pPlayer);
-                aura->SetDuration(3600, false);
-                aura->RefreshTimers(false);
-            }
-            pPlayer->SaveToDB();
+            pay();
+            ApplyTrialAuras(pPlayer, { 127250u });
+            MarkTrialActionUsed(pPlayer, action);
             pPlayer->GetSession()->SendNotification("Trial XP boost applied for 1 hour.");
             break;
-        }
         case SVC_HUNTER_PET:
         {
             // Bring the hunter pet vendor to the player. The vendor's own gossip menu
@@ -692,21 +793,18 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             if (pPlayer->GetClass() != CLASS_HUNTER)
             {
                 pPlayer->GetSession()->SendNotification("Only hunters can use the hunter pet vendor.");
-                if (pandariq[i].cost)
-                    pPlayer->ModifyMoney(static_cast<int64>(pandariq[i].cost));
                 return;
             }
 
             // Free, 60 seconds only. The teleporter companion is dismissed while the
             // vendor is up, and the vendor replaces any earlier copy.
             if (SummonServiceNpc(pPlayer, HUNTER_PET_VENDOR_ENTRY, 60000ms))
-                pPlayer->GetSession()->SendNotification("Hunter pet vendor summoned for 60 seconds. Talk to it to buy a permanent pet.");
-            else
             {
-                if (pandariq[i].cost)
-                    pPlayer->ModifyMoney(static_cast<int64>(pandariq[i].cost));
-                pPlayer->GetSession()->SendNotification("Failed to summon the hunter pet vendor.");
+                pay();
+                pPlayer->GetSession()->SendNotification("Hunter pet vendor summoned for 60 seconds. Talk to it to buy a permanent pet.");
             }
+            else
+                pPlayer->GetSession()->SendNotification("Failed to summon the hunter pet vendor.");
             break;
         }
         case SVC_TRANSMOG:
@@ -714,7 +812,10 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             // Same pattern as the pet vendor: free summon, teleporter companion dismissed,
             // and the NPC's own gossip menu handles the transmogrification.
             if (SummonServiceNpc(pPlayer, TRANSMOG_NPC_ENTRY, 300000ms))
+            {
+                pay();
                 pPlayer->GetSession()->SendNotification("Transmogrifier summoned. Talk to it to change your gear appearance.");
+            }
             else
                 pPlayer->GetSession()->SendNotification("Failed to summon the transmogrifier.");
             break;
@@ -724,14 +825,22 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             // Old Whitenose (Dragon Turtle Breeder) sells the neutral Pandaren
             // dragon turtle mounts for 1 gold each; handy for new characters.
             if (SummonServiceNpc(pPlayer, MOUNT_VENDOR_ENTRY, 300000ms))
+            {
+                pay();
                 pPlayer->GetSession()->SendNotification("Mount vendor summoned for 5 minutes. Mounts cost 1 gold each.");
+            }
             else
                 pPlayer->GetSession()->SendNotification("Failed to summon the mount vendor.");
             break;
         }
         default:
             // consumable: map holds SVC_BASE + spellId
-            pPlayer->AddAura(action, pPlayer);
+            if (!pPlayer->AddAura(action, pPlayer))
+            {
+                pPlayer->GetSession()->SendNotification("Failed to apply service.");
+                return;
+            }
+            pay();
             break;
     }
 }
@@ -756,10 +865,11 @@ void Custom_OpenProfession (Player* pPlayer, uint32 index)
         return;
     }
 
+    pPlayer->LearnSpell(entry.spell, false);
+
     if (PROFESSION_OPEN_COST > 0)
         pPlayer->ModifyMoney(-static_cast<int64>(PROFESSION_OPEN_COST));
 
-    pPlayer->LearnSpell(entry.spell, false);
     pPlayer->SaveToDB();
     pPlayer->GetSession()->SendNotification("%s profession opened.", entry.name);
     pPlayer->CLOSE_GOSSIP_MENU();
@@ -783,11 +893,29 @@ void Custom_GetMenu (Player* pPlayer, Creature* pCreature, uint32 Key)
             break;
         if (pandariq[i].menu_id == Key && pPlayer->GetLevel() >= pandariq[i].level && Custom_FactCheck(pPlayer, i))
         {
+            // Trial rows are one-time per character; hide them permanently once used.
+            if (pandariq[i].next_menu_id == 0 && pandariq[i].map >= SVC_BASE)
+            {
+                uint32 action = pandariq[i].map - SVC_BASE;
+                if (IsTrialAction(action) && IsTrialActionUsed(pPlayer, action))
+                    continue;
+            }
+
             uint32 cost = pandariq[i].next_menu_id != 0 ? 0 : Custom_LeafCost(i);
             if (pandariq[i].next_menu_id != 0)
                 pPlayer->ADD_GOSSIP_ITEM_EXTENDED(pandariq[i].icon, pandariq[i].name, GOSSIP_SENDER_MAIN, i, "", cost, false);
             else
-                pPlayer->ADD_GOSSIP_ITEM_EXTENDED(pandariq[i].icon, pandariq[i].name, GOSSIP_SENDER_MAIN, i, ARE_YOU_SURE+pandariq[i].name, cost, false);
+            {
+                std::string boxMessage = ARE_YOU_SURE + pandariq[i].name;
+                if (pandariq[i].map >= SVC_BASE)
+                {
+                    uint32 action = pandariq[i].map - SVC_BASE;
+                    if (IsTrialAction(action))
+                        boxMessage = "Activate free " + pandariq[i].name +
+                            " for 1 hour? This trial is one-time only per character. Continue?";
+                }
+                pPlayer->ADD_GOSSIP_ITEM_EXTENDED(pandariq[i].icon, pandariq[i].name, GOSSIP_SENDER_MAIN, i, boxMessage, cost, false);
+            }
             ENDMENU = true;
         }
     }
@@ -860,6 +988,13 @@ class npc_world_teleporter : public CreatureScript
         {
             if (pandariq[uiAction].map >= SVC_BASE)
             {
+                uint32 action = pandariq[uiAction].map - SVC_BASE;
+                if (IsTrialAction(action) && IsTrialActionUsed(pPlayer, action))
+                {
+                    pPlayer->GetSession()->SendNotification("You have already used this trial.");
+                    Custom_GetMenu(pPlayer, pCreature, pandariq[uiAction].menu_id);
+                    return true;
+                }
                 Custom_DoService(pPlayer, pCreature, uiAction);
                 return true;
             }
@@ -876,9 +1011,19 @@ class npc_world_teleporter : public CreatureScript
                 pPlayer->CLOSE_GOSSIP_MENU();
                 return true;
             }
-            pPlayer->ModifyMoney(-static_cast<int64>(cost)); // take cash
+            if (pPlayer->IsBeingTeleported())
+            {
+                pPlayer->GetSession()->SendNotification("Please wait a moment, then try again.");
+                pPlayer->CLOSE_GOSSIP_MENU();
+                return true;
+            }
             pPlayer->CLOSE_GOSSIP_MENU();
-            pPlayer->TeleportTo(pandariq[uiAction].map, pandariq[uiAction].x, pandariq[uiAction].y, pandariq[uiAction].z, pandariq[uiAction].o);
+            if (!pPlayer->TeleportTo(pandariq[uiAction].map, pandariq[uiAction].x, pandariq[uiAction].y, pandariq[uiAction].z, pandariq[uiAction].o))
+            {
+                pPlayer->GetSession()->SendNotification("Teleport failed.");
+                return true;
+            }
+            pPlayer->ModifyMoney(-static_cast<int64>(cost)); // take cash
             return true;
         }
 
@@ -909,7 +1054,7 @@ public:
         float x, y, z;
         pPlayer->GetClosePoint(x, y, z, 0.0f, 1.0f, 0.0f); // in front, inside gossip range
         z += 0.3f; // the companion is a bird, keep it slightly above the ground
-        pPlayer->SummonCreature(TELEPORTER_PET_ENTRY, x, y, z, pPlayer->GetOrientation(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 30min);
+        pPlayer->SummonCreature(TELEPORTER_PET_ENTRY, x, y, z, pPlayer->GetOrientation(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1min);
         return true;
     }
 };
@@ -924,6 +1069,7 @@ public:
 
     void OnLogin(Player* player) override
     {
+        TrialState::Load(player);
         if (Item* item = player->GetItemByEntry(TELEPORTER_ITEM_ENTRY))
         {
             if (!item->IsSoulBound())
@@ -938,6 +1084,11 @@ public:
         if (player->AddItem(TELEPORTER_ITEM_ENTRY, 1))
             if (Item* item = player->GetItemByEntry(TELEPORTER_ITEM_ENTRY))
                 item->SetBinding(true);
+    }
+
+    void OnLogout(Player* player) override
+    {
+        TrialState::Unload(player);
     }
 };
 

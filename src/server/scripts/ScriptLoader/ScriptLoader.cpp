@@ -2192,6 +2192,8 @@ void AddSC_auto_afk_kick();
 void AddSC_vote_kick();
 void AddSC_announce();
 void AddSC_name_filter();
+void AddSC_custom_engagement();
+void AddSC_custom_fun_rewards();
 
 void AddCustomScripts()
 {
@@ -2214,6 +2216,8 @@ void AddCustomScripts()
 	AddSC_vote_kick();
 	AddSC_announce();
 	AddSC_name_filter();
+    AddSC_custom_engagement();
+    AddSC_custom_fun_rewards();
 
 #endif
     AddSC_Anticheat();

@@ -159,6 +159,13 @@ namespace SelfService
             return true;
         }
 
+        // Ghosts with no graveyard cannot be moved; reject before consuming the cooldown.
+        if (!player->IsAlive() && !sObjectMgr->GetClosestGraveYard(*player, player->GetTeam(), player))
+        {
+            handler->PSendSysMessage("|cffff6060SelfService|r: no graveyard found for this area, please contact a GM.");
+            return true;
+        }
+
         uint32 remaining = 0;
         if (!PassesCooldown(player->GetSession()->GetAccountId(), false, remaining))
         {
