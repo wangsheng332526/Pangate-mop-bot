@@ -183,13 +183,17 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
         TC_LOG_DEBUG("playerbots", "Master session found but no player is associated for master account ID: %u", masterAccount);
     }
 
+    // Recheck the live guild roster (upstream 6f3e44a8): login hooks can change membership
+    // after AddPlayerBot checked it, so guild-id equality alone is not enough here.
+    Guild* const masterGuild = masterPlayer ? sGuildMgr->GetGuildById(masterPlayer->GetGuildId()) : nullptr;
+
     std::ostringstream out;
     bool allowed = true;
     if (botAccountId == masterAccount)
     {
         allowed = true;
     }
-    else if (masterPlayer && sPlayerbotAIConfig->allowGuildBots && bot->GetGuildId() != 0 && bot->GetGuildId() == masterPlayer->GetGuildId())
+    else if (masterPlayer && sPlayerbotAIConfig->allowGuildBots && masterGuild && masterGuild->IsMember(botGUID))
     {
         allowed = true;
     }
