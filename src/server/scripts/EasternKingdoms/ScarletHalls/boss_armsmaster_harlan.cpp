@@ -88,6 +88,7 @@ class boss_armsmaster_harlan : public CreatureScript
                 events.Reset();
                 me->setRegeneratingHealth(true);
                 me->SetReactState(REACT_AGGRESSIVE);
+                me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE);
 
                 bers       = false;
                 targetGuid = ObjectGuid::Empty;
@@ -98,20 +99,11 @@ class boss_armsmaster_harlan : public CreatureScript
             void JustDied(Unit* killer) override
             {
                 _JustDied();
-
-                Talk(TALK_DEATH);
-
-                if (instance)
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
             }
 
             void EnterEvadeMode(EvadeReason why = EVADE_REASON_OTHER) override
             {
                 BossAI::EnterEvadeMode();
-
-                if (instance)
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_DISENGAGE, me);
-
                 summons.DespawnAll();
             }
 
@@ -119,10 +111,6 @@ class boss_armsmaster_harlan : public CreatureScript
             {
                 _JustEngagedWith();
                 Talk(TALK_INTO);
-
-                if (instance)
-                    instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-
                 GetEvents();
             }
 
@@ -178,7 +166,7 @@ class boss_armsmaster_harlan : public CreatureScript
 
             void DamageTaken(Unit* /*attacker*/, uint32& damage) override 
             {
-                if (!bers && HealthBelowPct(50))
+                if (!bers && me->HealthBelowPctDamaged(50, damage))
                 {
                     bers = true;
                     me->CastSpell(me, SPELL_BERSERKER_RAGE, false);

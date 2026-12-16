@@ -128,14 +128,6 @@ class instance_scarlet_halls : public InstanceMapScript
                 ScheduleChallengeTimeUpdate(diff);
             }
 
-            bool SetBossState(uint32 type, EncounterState state) override
-            {
-                if (!InstanceScript::SetBossState(type, state))
-                    return false;
-
-                return true;
-            }
-
             ObjectGuid GetGuidData(uint32 type) const override
             {
                 switch (type)
