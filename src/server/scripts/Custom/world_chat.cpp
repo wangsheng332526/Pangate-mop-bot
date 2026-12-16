@@ -141,6 +141,9 @@ public:
         if (!WorldChat::Parse(msg, text))
             return;
 
+        if (!sConfigMgr->GetBoolDefault("WorldChat.Enable", true))
+            return;
+
         // Whatever happens next, this line must not go out as /say.
         msg.clear();
 
@@ -149,9 +152,6 @@ public:
             ChatHandler(player->GetSession()).PSendSysMessage("|cffff6060WorldChat|r: usage: #w <text>");
             return;
         }
-
-        if (!sConfigMgr->GetBoolDefault("WorldChat.Enable", true))
-            return;
 
         uint32 const minLevel = sConfigMgr->GetIntDefault("WorldChat.MinLevel", 10);
         if (player->GetLevel() < minLevel)

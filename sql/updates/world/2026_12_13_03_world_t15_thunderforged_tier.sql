@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Tier 15 - Thunderforged (ilvl 528). Stage 1 of the Thunderforged / Warforged
--- restoration. See docs/tier_gear_sources.md.
+-- restoration.
 --
 -- Problem: the 528/541 Thunderforged tier tokens (Crackling *, 96194-96329 and
 -- 96938-97035) exist in the client and in item_template, but the armour pieces

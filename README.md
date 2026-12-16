@@ -44,9 +44,6 @@ authors and contributors.
 + Lower memory per creature, per spell and per bot, so large bot populations fit in less RAM.
 
 **Testing and diagnostics**
-+ A headless client (`contrib/headless-client/`): a scriptable, graphics-free 5.4.8 client that
-  logs in as a real player, so grouping, queues, duels, quests and transports can be tested
-  automatically. See its README.
 + GM test commands for bots (`.botscenario`, in `modules/mod_playerbots/src/Scenario/`) to place,
   group, queue and probe bots in reproducible scenarios.
 + Playerbots logging and diagnostics: per-feature log channels, performance monitor counters,

@@ -16290,7 +16290,7 @@ void Unit::Kill(Unit* victim, bool durabilityLoss, SpellInfo const* spellInfo)
                         target->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_MONEY, added);
                         if (Guild* guild = sGuildMgr->GetGuildById(target->GetGuildId()))
                             if (uint32 guildGold = CalculatePct(added, target->GetTotalAuraModifier(SPELL_AURA_DEPOSIT_BONUS_MONEY_IN_GUILD_BANK_ON_LOOT)))
-                                if (WorldSession* guildSession = player->GetSession()) // same session the manual loot passes
+                                if (WorldSession* guildSession = target->GetSession())
                                     guild->HandleMemberDepositMoney(guildSession, uint64(guildGold), true);
                     }
 
