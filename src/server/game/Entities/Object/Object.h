@@ -501,6 +501,8 @@ class TC_GAME_API WorldObject : public Object, public WorldLocation
         void UpdateAreaAndZonePhase();
         // Phase ids this object currently gets from phase_area, phase auras or its creature spawn data
         std::set<uint32> GetGrantedPhases();
+        // Phase ids this object gets from auras or its creature spawn data (not phase_area conditions)
+        std::set<uint32> GetExternalGrantedPhases();
 
         uint32 GetZoneId() const;
         uint32 GetAreaId() const;

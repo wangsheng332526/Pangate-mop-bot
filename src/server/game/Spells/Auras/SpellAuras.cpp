@@ -20,6 +20,7 @@
 #include "WorldPacket.h"
 #include "Opcodes.h"
 #include "Log.h"
+#include "ConditionMgr.h"
 #include "ObjectMgr.h"
 #include "SpellMgr.h"
 #include "Player.h"
@@ -792,7 +793,15 @@ void Aura::RemoveEffect(uint8 effIndex)
         std::list<AuraApplication*> applications;
         auraEffect->GetApplicationList(applications);
         for (auto&& app : applications)
+        {
+            // Aura::RemoveEffect does not go through Unit::_ApplyAura/_UnapplyAura; an aura condition of phase_area
+            // must still re-evaluate the area phases on the next update
+            if (sConditionMgr->IsPhaseAreaAura(GetId()))
+                if (Player* player = app->GetTarget()->ToPlayer())
+                    player->SetPhaseAreaOutdated();
+
             app->_HandleEffect(effIndex, false);
+        }
 
         delete auraEffect;
         auraEffect = nullptr;

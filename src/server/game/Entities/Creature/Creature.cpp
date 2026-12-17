@@ -1762,7 +1762,8 @@ bool Creature::IsInvisibleDueToDespawn() const
         return true;
 
     // Unit::setDeathState assigns JUST_DIED before it removes the auras, and removing a detection aura (Hunter's Mark) runs
-    // a visibility pass at once. m_corpseRemoveTime is set only after that, so a dying creature must not count as despawned.
+    // a visibility pass at once. Creature::setDeathState sets the corpse timer beforehand, but other paths (or corpseDelay 0)
+    // may not, so a dying creature must not count as despawned.
     if (IsAlive() || isDying() || m_corpseRemoveTime > time(NULL))
         return false;
 

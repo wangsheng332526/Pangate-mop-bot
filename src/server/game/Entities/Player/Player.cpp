@@ -17005,10 +17005,17 @@ void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, 
         }
 
         PlayerTalkClass->ClearMenus();
+        // the script hook was never called, so CreatureScript/GameObjectScript::OnQuestReward overrides were dead
         if (Creature* creatureQGiver = questGiver->ToCreature())
-            creatureQGiver->AI()->OnQuestReward(this, quest, reward);
+        {
+            if (!sScriptMgr->OnQuestReward(this, creatureQGiver, quest, reward))
+                creatureQGiver->AI()->OnQuestReward(this, quest, reward);
+        }
         else if (GameObject* goQGiver = questGiver->ToGameObject())
-            goQGiver->AI()->OnQuestReward(this, quest, reward);
+        {
+            if (!sScriptMgr->OnQuestReward(this, goQGiver, quest, reward))
+                goQGiver->AI()->OnQuestReward(this, quest, reward);
+        }
     }
 
     sScriptMgr->OnQuestStatusChange(this, quest, oldStatus, QUEST_STATUS_REWARDED);
@@ -32244,10 +32251,11 @@ void Player::UpdatePhasing()
     // The client replaces its whole phase list with each packet, so always send the phases
     // from phase_area and auras together with those from phase_definitions
     std::set<uint32> phaseIds = GetPhases();
-    phaseMgr.GetActivePhases(phaseIds);
-    // #72 perf: leave 169 out of this player's own phase set exactly as SendSetPhaseShift would
+    // #72 perf: leave 169 out of this player's own phase set exactly as SendSetPhaseShift would;
+    // explicit phase lists (phase_definitions) stay unchanged
     if (m_hidePhase169FromClient)
         phaseIds.erase(169);
+    phaseMgr.GetActivePhases(phaseIds);
 
     GetSession()->SendSetPhaseShift(phaseIds, GetTerrainSwaps(), GetWorldMapSwaps());
 }

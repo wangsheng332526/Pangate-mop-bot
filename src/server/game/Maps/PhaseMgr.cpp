@@ -245,12 +245,14 @@ uint32 PhaseData::GetCurrentPhasemask() const
 inline uint32 PhaseData::GetPhaseMaskForSpawn() const
 {
     uint32 const PHASE_REPLACE_NORMAL_ZONE_ASHENVALE = 331;
+    uint32 const SPELL_IMP_DISGUISE = 63704;
     // Ashenvale (zone 331): the Imp Disguise (63704, quest 13798) quest phase replaces the normal Splintertree set, so
-    // drop the normal phase bit that phase_definitions add while a phase aura is active (client test 2-11: otherwise
-    // living 12903 and dead 33944 guards are both visible, #470/#292/#293). Other zones keep definitions | auras
-    // (e.g. Stormwind/Orgrimmar auras 60815/74789 must not hide the normal city NPCs); no retail evidence there.
+    // drop the normal phase bit that phase_definitions add while that phase aura is active (client test 2-11: otherwise
+    // living 12903 and dead 33944 guards are both visible, #470/#292/#293). Other zones and phase auras keep
+    // definitions | auras (e.g. Stormwind/Orgrimmar auras 60815/74789 must not hide the normal city NPCs).
     uint32 definitions = _PhasemaskThroughDefinitions;
-    if (_PhasemaskThroughAuras && player->GetZoneId() == PHASE_REPLACE_NORMAL_ZONE_ASHENVALE)
+    if (_PhasemaskThroughAuras && spellPhaseInfo.count(SPELL_IMP_DISGUISE) && player->IsInWorld()
+        && player->GetZoneId() == PHASE_REPLACE_NORMAL_ZONE_ASHENVALE)
         definitions &= ~uint32(PHASEMASK_NORMAL);
 
     uint32 const phase = (definitions | _PhasemaskThroughAuras);

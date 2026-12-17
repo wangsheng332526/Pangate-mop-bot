@@ -2889,6 +2889,7 @@ public:
     void PlayerSendSetPhaseShift(std::set<uint32> const& phaseIds);
     // recompute the phase_area phases on the next update
     void SetPhaseAreaOutdated() { m_phaseAreaOutdated = true; }
+    void ClearPhaseAreaOutdated() { m_phaseAreaOutdated = false; }
     // #72 perf: set by WorldObject::UpdateAreaAndZonePhase when the old code would have stripped the default phase 169
     // until the next Player::Update; WorldSession::SendSetPhaseShift then leaves 169 out of this player's own phase set
     bool m_hidePhase169FromClient = false;

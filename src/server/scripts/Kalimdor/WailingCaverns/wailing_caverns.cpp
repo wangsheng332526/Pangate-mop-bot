@@ -195,7 +195,7 @@ public:
         void DamageTaken(Unit* /*attacker*/, uint32& damage) override
         {
             if (damage >= me->GetHealth())
-                damage = me->GetHealth() - 1;
+                damage = me->GetHealth() ? me->GetHealth() - 1 : 0;
         }
 
         void JustDied(Unit* /*slayer*/) override

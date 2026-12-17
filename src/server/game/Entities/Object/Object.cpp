@@ -3656,25 +3656,9 @@ void WorldObject::RebuildWorldMapAreaSwaps()
                             _worldMapSwaps.insert(worldMapAreaId);
 }
 
-std::set<uint32> WorldObject::GetGrantedPhases()
+std::set<uint32> WorldObject::GetExternalGrantedPhases()
 {
     std::set<uint32> granted;
-
-    // only players get phases from phase_area
-    if (GetTypeId() == TYPEID_PLAYER)
-    {
-        // zone is evaluated before area: for an id listed by both, the area decides
-        std::map<uint32, bool> areaPhases;
-        uint32 const zoneAndArea[] = { GetZoneId(), GetAreaId() };
-        for (uint32 area : zoneAndArea)
-            if (std::vector<PhaseInfoStruct> const* phases = sObjectMgr->GetPhasesForArea(area))
-                for (PhaseInfoStruct const& phase : *phases)
-                    areaPhases[phase.id] = sConditionMgr->IsObjectMeetToConditions(this, phase.Conditions);
-
-        for (auto const& areaPhase : areaPhases)
-            if (areaPhase.second)
-                granted.insert(areaPhase.first);
-    }
 
     if (Unit* unit = ToUnit())
     {
@@ -3701,12 +3685,35 @@ std::set<uint32> WorldObject::GetGrantedPhases()
     return granted;
 }
 
+std::set<uint32> WorldObject::GetGrantedPhases()
+{
+    std::set<uint32> granted = GetExternalGrantedPhases();
+
+    // only players get phases from phase_area
+    if (GetTypeId() == TYPEID_PLAYER)
+    {
+        // zone is evaluated before area: for an id listed by both, the area decides
+        std::map<uint32, bool> areaPhases;
+        uint32 const zoneAndArea[] = { GetZoneId(), GetAreaId() };
+        for (uint32 area : zoneAndArea)
+            if (std::vector<PhaseInfoStruct> const* phases = sObjectMgr->GetPhasesForArea(area))
+                for (PhaseInfoStruct const& phase : *phases)
+                    areaPhases[phase.id] = sConditionMgr->IsObjectMeetToConditions(this, phase.Conditions);
+
+        for (auto const& areaPhase : areaPhases)
+            if (areaPhase.second)
+                granted.insert(areaPhase.first);
+    }
+
+    return granted;
+}
+
 // Updates Area based phases, does not remove phases from auras
 // Phases from gm commands are not taken into calculations, they can be lost!!
 void WorldObject::UpdateAreaAndZonePhase()
 {
     bool updateNeeded = false;
-    std::set<uint32> const granted = GetGrantedPhases();
+    std::set<uint32> const externalGranted = GetExternalGrantedPhases();
     uint32 const zoneId = GetZoneId();
     uint32 const areaId = GetAreaId();
 
@@ -3721,6 +3728,9 @@ void WorldObject::UpdateAreaAndZonePhase()
     // the next Player::Update (where the old code re-added 169) every SMSG_SET_PHASE_SHIFT built from the player's own
     // phase set leaves 169 out exactly as before (Player::m_hidePhase169FromClient, WorldSession::SendSetPhaseShift).
     Player* player = GetTypeId() == TYPEID_PLAYER ? ToPlayer() : nullptr;
+    if (player)
+        player->ClearPhaseAreaOutdated();
+
     bool const track169 = player && IsPhased(169);
     bool virtual169 = track169 && !player->m_hidePhase169FromClient;  // what the old code's phase set would hold now
     bool realUpdateNeeded = false;                                    // updateNeeded without the 169 flap
@@ -3734,28 +3744,68 @@ void WorldObject::UpdateAreaAndZonePhase()
             return changed;
         }
 
+        // SetPhased() still runs the unit/summon propagation when the phase is already in the desired state
+        if (apply == HasPhaseList(id))
+        {
+            real = false;
+            return false;
+        }
+
         real = SetPhased(id, false, apply);
         return real;
     };
 
-    // Remove phases listed for other areas, and those of this zone and area whose condition fails.
-    // A phase that stays granted is never removed, not even briefly: removing it would drop phase bound auras.
+    // Phases the current zone/area rows can grant are evaluated below; keep them out of the stale removal pass so a
+    // phase that stays granted is never removed, not even briefly (removing it would drop phase-bound auras).
+    std::set<uint32> currentAreaPhaseIds;
+    if (player)
+        for (uint32 area : { zoneId, areaId })
+            if (std::vector<PhaseInfoStruct> const* phases = sObjectMgr->GetPhasesForArea(area))
+                for (PhaseInfoStruct const& phase : *phases)
+                    currentAreaPhaseIds.insert(phase.id);
+
+    // We first remove all phases from other areas & zones
     for (auto const& areaPhases : sObjectMgr->GetAreaAndZonePhases())
     {
-        bool const otherArea = !sDBCManager.IsInArea(areaId, areaPhases.first);
-        if (!otherArea && areaPhases.first != zoneId && areaPhases.first != areaId)
+        if (sDBCManager.IsInArea(areaId, areaPhases.first))
             continue;
 
         for (PhaseInfoStruct const& phase : areaPhases.second)
-            if (!granted.count(phase.id))
+            if (!externalGranted.count(phase.id) && !currentAreaPhaseIds.count(phase.id))
             {
                 bool real;
-                updateNeeded = setPhased(phase.id, false, real) || updateNeeded;
+                updateNeeded = setPhased(phase.id, false, real) || updateNeeded; // not in area, remove phase, true if there was something removed
                 realUpdateNeeded = real || realUpdateNeeded;
             }
     }
 
-    for (uint32 phaseId : granted)
+    // Then we add the phases from this area and zone if conditions are met
+    // Zone is done before Area, so if Area does not meet condition, the phase will be removed
+    if (player)
+    {
+        uint32 const zoneAndArea[] = { zoneId, areaId };
+        for (uint32 area : zoneAndArea)
+        {
+            if (std::vector<PhaseInfoStruct> const* currentPhases = sObjectMgr->GetPhasesForArea(area))
+            {
+                for (PhaseInfoStruct const& phaseInfoStruct : *currentPhases)
+                {
+                    bool apply = sConditionMgr->IsObjectMeetToConditions(this, phaseInfoStruct.Conditions);
+
+                    // do not remove a phase if we have the same phase from an aura or creature data
+                    if (!apply && externalGranted.count(phaseInfoStruct.id))
+                        continue;
+
+                    bool real;
+                    updateNeeded = setPhased(phaseInfoStruct.id, apply, real) || updateNeeded;
+                    realUpdateNeeded = real || realUpdateNeeded;
+                }
+            }
+        }
+    }
+
+    // do not remove a phase if it would be removed by an area but we have the same phase from an aura
+    for (uint32 phaseId : externalGranted)
     {
         bool real;
         updateNeeded = setPhased(phaseId, true, real) || updateNeeded;

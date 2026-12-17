@@ -31,6 +31,8 @@ EndContentData */
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 #include "ScriptedFollowerAI.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
 #include "Player.h"
 
 /*####
@@ -55,16 +57,26 @@ class npc_tarindrella : public CreatureScript
 public:
     npc_tarindrella() : CreatureScript("npc_tarindrella") { }
 
+    bool OnQuestAccept(Player* player, Creature* creature, Quest const* quest) override
+    {
+        if (quest->GetQuestId() == QUEST_VILE_TOUCH)
+            if (npc_tarindrellaAI* ai = CAST_AI(npc_tarindrella::npc_tarindrellaAI, creature->AI()))
+                if (!ai->HasFollowState(STATE_FOLLOW_INPROGRESS))
+                    ai->StartFollow(player, creature->GetFaction(), quest);
+
+        return true;
+    }
+
     bool OnQuestComplete(Player* player, Creature* creature, Quest const* quest) override
     {
-        if (player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_COMPLETE)
+        if (quest->GetQuestId() == QUEST_VILE_TOUCH && player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_COMPLETE)
             creature->Say("This totem has been corrupting the eggs! It seems a greater threat looms. The Gnarlpine remain tainted by something most foul.", LANG_UNIVERSAL, player);
         return true;
     }
 
     bool OnQuestReward(Player* player, Creature* creature, Quest const* quest, uint32 /*opt*/) override
     {
-        if (player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_REWARDED)
+        if (quest->GetQuestId() == QUEST_VILE_TOUCH && player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_REWARDED)
             creature->DespawnOrUnsummon();
         return true;
     }
@@ -75,7 +87,19 @@ public:
 
         void IsSummonedBy(Unit* unit) override
         {
-            me->Say("You've come to help, $c? Let us stay together for a while.", LANG_UNIVERSAL, unit);
+            me->Say("You've come to help? Let us stay together for a while.", LANG_UNIVERSAL, unit);
+
+            if (Player* player = unit ? unit->ToPlayer() : nullptr)
+                m_summonerGuid = player->GetGUID();
+        }
+
+        void JustAppeared() override
+        {
+            FollowerAI::JustAppeared();
+
+            // FollowerAI::JustAppeared resets the follow state, so start following after it
+            if (Player* player = ObjectAccessor::GetPlayer(*me, m_summonerGuid))
+                StartFollow(player, me->GetFaction(), sObjectMgr->GetQuestTemplate(QUEST_VILE_TOUCH));
         }
 
         void KilledUnit(Unit* /*victim*/) override
@@ -85,6 +109,7 @@ public:
 
         void Reset() override
         {
+            events.Reset();
             events.ScheduleEvent(EVENT_ENTANGLING_ROOTS, 2000);
             events.ScheduleEvent(EVENT_SUMMON_NATURES_BITE, 6000);
             events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
@@ -108,12 +133,12 @@ public:
                     case EVENT_CLEANSE_SPIRIT:
                         if (me->HasAura(6751))
                         {
-                            DoCast(me, SPELL_ENTANGLING_ROOTS);
+                            DoCast(me, SPELL_CLEANSE_SPIRIT);
                             events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
                         }
                         else if (me->GetOwner() && me->GetOwner()->HasAura(6751))
                         {
-                            DoCast(me->GetOwner(), SPELL_ENTANGLING_ROOTS);
+                            DoCast(me->GetOwner(), SPELL_CLEANSE_SPIRIT);
                             events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
                         }
                         else
@@ -131,6 +156,7 @@ public:
         }
 
         EventMap events;
+        ObjectGuid m_summonerGuid = ObjectGuid::Empty;
     };
 
     CreatureAI* GetAI(Creature* creature) const override
