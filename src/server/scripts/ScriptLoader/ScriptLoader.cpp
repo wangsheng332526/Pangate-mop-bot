@@ -2185,7 +2185,6 @@ void AddSC_custom_reward();
 void AddSC_Boost_Profession();
 void AddSC_custom_items();
 void AddSC_solocraft_system();
-void AddSC_npc_vale_chromie();
 void AddSC_battle_pay_items();
 void AddSC_Custom_World_Chat();
 void AddSC_item_service_tokens();
@@ -2211,7 +2210,6 @@ void AddCustomScripts()
 	AddSC_Boost_Profession();
 	//AddSC_custom_items();
 	AddSC_solocraft_system();
-	AddSC_npc_vale_chromie();
 	AddSC_Custom_World_Chat();
 	AddSC_item_service_tokens();
 	AddSC_protected_zone();

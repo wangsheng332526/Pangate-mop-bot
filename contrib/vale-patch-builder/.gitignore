@@ -1,7 +1,0 @@
-build-linux/
-build-win/
-build-win32/
-vale-patch-builder
-ValePatchBuilder.exe
-ValePatchBuilder-64bit.exe
-server-dbc/

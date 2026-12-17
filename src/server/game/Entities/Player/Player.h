@@ -2225,12 +2225,6 @@ public:
     void UpdatePvP(bool state);
     void UpdateZone(uint32 newZone, uint32 newArea);
     void UpdateArea(uint32 newArea);
-
-    // Vale of Eternal Blossoms pre-5.4 / 5.4 phase toggle
-    void SetValeDestroyed(bool destroyed);
-    void ApplyValePhase(bool update = true);
-    void UpdateValeMusic(bool force = false);
-
     void SetNeedsZoneUpdate(bool needsUpdate) { m_needsZoneUpdate = needsUpdate; }
 
     void UpdateZoneDependentAuras(uint32 zone_id);    // zones
@@ -3502,11 +3496,6 @@ protected:
 
     RewardedQuestSet m_RewardedQuests;
     QuestStatusSaveMap m_RewardedQuestsSave;
-
-    // Vale of Eternal Blossoms music state (phase-aware zone music)
-    uint32 _valeMusicArea = 0;
-    uint32 _valeMusicSound = 0;
-    bool   _valeMusicOriginal = false;
 
     boost::dynamic_bitset<uint8> _completedQuestBits;
 
