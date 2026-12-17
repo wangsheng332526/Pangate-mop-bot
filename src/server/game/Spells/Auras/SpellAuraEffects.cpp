@@ -1876,7 +1876,9 @@ void AuraEffect::HandlePhase(AuraApplication const* aurApp, uint8 mode, bool app
 
     if (Player* player = target->ToPlayer())
     {
-        target->SetPhased(GetMiscValueB(), false, apply);
+        // on removal keep the phase while phase_area or another phase aura still grants it
+        if (apply || !target->IsInWorld() || !target->GetGrantedPhases().count(GetMiscValueB()))
+            target->SetPhased(GetMiscValueB(), false, apply);
 
         if (apply)
             player->GetPhaseMgr().RegisterPhasingAuraEffect(this);
@@ -1926,8 +1928,17 @@ void AuraEffect::HandlePhaseGroup(AuraApplication const* aurApp, uint8 mode, boo
     Unit* target = aurApp->GetTarget();
 
     std::vector<uint32> const* phasesInGroup = sDBCManager.GetPhasesForGroup(GetMiscValueB());
-    for (uint32 phaseId : *phasesInGroup)
-        target->SetPhased(phaseId, false, apply);
+    if (phasesInGroup)   // (npc-add-phasegroup) unknown group: no phase list
+    {
+        // on removal keep the phases another source still grants
+        std::set<uint32> granted;
+        if (!apply && target->IsInWorld())
+            granted = target->GetGrantedPhases();
+
+        for (uint32 phaseId : *phasesInGroup)
+            if (!granted.count(phaseId))
+                target->SetPhased(phaseId, false, apply);
+    }
 
     // call functions which may have additional effects after chainging state of unit
     // phase auras normally not expected at BG but anyway better check
@@ -1938,7 +1949,7 @@ void AuraEffect::HandlePhaseGroup(AuraApplication const* aurApp, uint8 mode, boo
     }
 
     if (Player* player = target->ToPlayer())
-        player->GetSession()->SendSetPhaseShift(player->GetPhases(), player->GetTerrainSwaps(), player->GetWorldMapSwaps());
+        player->UpdatePhasing();
 
     // need triggering visibility update base at phase update of not GM invisible (other GMs anyway see in any phases)
     if (target->IsVisible())

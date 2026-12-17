@@ -1465,6 +1465,11 @@ void ConditionMgr::LoadConditions(bool isReload)
     }
     while (result->NextRow());
 
+    std::unordered_set<uint32> visitedReferences;
+    for (auto const& areaPhases : sObjectMgr->GetAreaAndZonePhases())
+        for (PhaseInfoStruct const& phase : areaPhases.second)
+            CollectPhaseAreaAuras(phase.Conditions, visitedReferences);
+
     TC_LOG_INFO("server.loading", ">> Loaded %u conditions in %u ms", count, GetMSTimeDiffToNow(oldMSTime));
 
     if (isReload)
@@ -1475,6 +1480,21 @@ void ConditionMgr::LoadConditions(bool isReload)
             ai->LoadConditions();
 
         TC_LOG_INFO("server.loading", ">> Reloaded conditions for %lu vehicles in %u ms", m_vehicleAIs.size(), GetMSTimeDiffToNow(oldMSTime));
+    }
+}
+
+void ConditionMgr::CollectPhaseAreaAuras(ConditionContainer const& conditions, std::unordered_set<uint32>& visitedReferences)
+{
+    for (Condition const* condition : conditions)
+    {
+        if (condition->ReferenceId)
+        {
+            ConditionReferenceContainer::const_iterator ref = ConditionReferenceStore.find(condition->ReferenceId);
+            if (ref != ConditionReferenceStore.end() && visitedReferences.insert(condition->ReferenceId).second)
+                CollectPhaseAreaAuras(ref->second, visitedReferences);
+        }
+        else if (condition->ConditionType == CONDITION_AURA)
+            PhaseAreaAuras.insert(condition->ConditionValue1);
     }
 }
 
@@ -2716,6 +2736,7 @@ void ConditionMgr::Clean()
             delete *it;
 
     ConditionReferenceStore.clear();
+    PhaseAreaAuras.clear();
 
     for (uint32 i = 0; i < CONDITION_SOURCE_TYPE_MAX; ++i)
     {

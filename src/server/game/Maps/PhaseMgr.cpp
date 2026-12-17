@@ -244,7 +244,16 @@ uint32 PhaseData::GetCurrentPhasemask() const
 
 inline uint32 PhaseData::GetPhaseMaskForSpawn() const
 {
-    uint32 const phase = (_PhasemaskThroughDefinitions | _PhasemaskThroughAuras);
+    uint32 const PHASE_REPLACE_NORMAL_ZONE_ASHENVALE = 331;
+    // Ashenvale (zone 331): the Imp Disguise (63704, quest 13798) quest phase replaces the normal Splintertree set, so
+    // drop the normal phase bit that phase_definitions add while a phase aura is active (client test 2-11: otherwise
+    // living 12903 and dead 33944 guards are both visible, #470/#292/#293). Other zones keep definitions | auras
+    // (e.g. Stormwind/Orgrimmar auras 60815/74789 must not hide the normal city NPCs); no retail evidence there.
+    uint32 definitions = _PhasemaskThroughDefinitions;
+    if (_PhasemaskThroughAuras && player->GetZoneId() == PHASE_REPLACE_NORMAL_ZONE_ASHENVALE)
+        definitions &= ~uint32(PHASEMASK_NORMAL);
+
+    uint32 const phase = (definitions | _PhasemaskThroughAuras);
     return (phase ? phase : PHASEMASK_NORMAL);
 }
 
@@ -263,43 +272,8 @@ void PhaseData::SendPhaseMaskToPlayer()
 
 void PhaseData::SendPhaseshiftToPlayer()
 {
-    // Client side update
-    std::set<uint32> phaseIds;
-    std::set<uint32> terrainswaps;
-    std::set<uint32> worldMapAreas;
-    uint32 flags = 0;
-
-    for (PhaseInfoContainer::const_iterator itr = spellPhaseInfo.begin(); itr != spellPhaseInfo.end(); ++itr)
-    {
-        if (itr->second.terrainswapmap)
-            terrainswaps.insert(itr->second.terrainswapmap);
-
-        if (itr->second.phaseId)
-            phaseIds.insert(itr->second.phaseId);
-
-        if (itr->second.worldMapArea)
-            worldMapAreas.insert(itr->second.worldMapArea);
-    }
-
-    // Phase Definitions
-    for (std::list<PhaseDefinition const*>::const_iterator itr = activePhaseDefinitions.begin(); itr != activePhaseDefinitions.end(); ++itr)
-    {
-        if ((*itr)->phaseId)
-            phaseIds.insert((*itr)->phaseId);
-
-        if ((*itr)->terrainswapmap)
-            terrainswaps.insert((*itr)->terrainswapmap);
-
-        if ((*itr)->worldMapArea)
-            worldMapAreas.insert((*itr)->worldMapArea);
-
-        if ((*itr)->flags)
-            flags = (*itr)->flags;
-    }
-
-    //player->GetSession()->SendSetPhaseShift(phaseIds, terrainswaps, worldMapAreas, flags);
-    // Remove this when phase_definition has been deleted.
-    player->PlayerSendSetPhaseShift(phaseIds);
+    // Client side update: send the union of phase_area/aura phases and phase_definitions/spell phases
+    player->UpdatePhasing();
 }
 
 void PhaseData::GetActivePhases(std::set<uint32>& phases) const

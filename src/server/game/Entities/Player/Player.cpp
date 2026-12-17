@@ -1146,6 +1146,13 @@ void Player::Update(uint32 p_time)
 
     sScriptMgr->OnPlayerBeforeUpdate(this, p_time);
 
+    // done here and not inside the aura or level change itself, which must not be re-entered
+    if (m_phaseAreaOutdated)
+    {
+        m_phaseAreaOutdated = false;
+        UpdateAreaAndZonePhase();
+    }
+
     uint64 victimGuid = GetVictim() ? GetVictim()->GetGUID() : 0;
     m_assistTimer += p_time;
     for (auto it = m_lastTargets.begin(); it != m_lastTargets.end();)
@@ -3116,6 +3123,7 @@ void Player::GiveLevel(uint8 level)
     phaseUpdateData.AddConditionType(CONDITION_LEVEL);
 
     phaseMgr.NotifyConditionChanged(phaseUpdateData);
+    SetPhaseAreaOutdated(); // phase_area rows with a level condition
 
     // Refer-A-Friend
     if (GetSession()->GetRecruiterId())
@@ -25186,6 +25194,21 @@ void Player::UpdateVisibilityOf(WorldObject* target)
     {
         if (CanSeeOrDetect(target, false, true))
         {
+            // Vehicle first, as in the grid variant below: the create of a passenger names its vehicle as transport,
+            // and the client never attaches it when that vehicle does not exist yet (cart seen empty of its puller).
+            if (Unit* unit = target->ToUnit())
+            {
+                if (Creature* vehicle = unit->GetVehicleCreatureBase())
+                {
+                    if (!HaveAtClient(vehicle))
+                    {
+                        UpdateVisibilityOf(vehicle);
+                        if (!HaveAtClient(vehicle))
+                            return;
+                    }
+                }
+            }
+
             target->SendUpdateToPlayer(this);
             m_clientGUIDs.insert(target->GetGUID());
             m_VignetteMgr.OnWorldObjectAppear(target);
@@ -32218,7 +32241,15 @@ void Player::UpdatePhasing()
 {
     RebuildTerrainSwaps(); // to set default map swaps
 
-    GetSession()->SendSetPhaseShift(GetPhases(), GetTerrainSwaps(), GetWorldMapSwaps());
+    // The client replaces its whole phase list with each packet, so always send the phases
+    // from phase_area and auras together with those from phase_definitions
+    std::set<uint32> phaseIds = GetPhases();
+    phaseMgr.GetActivePhases(phaseIds);
+    // #72 perf: leave 169 out of this player's own phase set exactly as SendSetPhaseShift would
+    if (m_hidePhase169FromClient)
+        phaseIds.erase(169);
+
+    GetSession()->SendSetPhaseShift(phaseIds, GetTerrainSwaps(), GetWorldMapSwaps());
 }
 
 void Player::PlayerSendSetPhaseShift(std::set<uint32> const& phaseIds)

@@ -25,12 +25,119 @@ EndScriptData */
 
 /* ContentData
 npc_mist
+npc_tarindrella
 EndContentData */
 
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
 #include "ScriptedFollowerAI.h"
 #include "Player.h"
+
+/*####
+# npc_tarindrella
+####*/
+
+enum VileTouch
+{
+    QUEST_VILE_TOUCH = 28727,
+
+    EVENT_CLEANSE_SPIRIT = 1,
+    EVENT_ENTANGLING_ROOTS = 2,
+    EVENT_SUMMON_NATURES_BITE = 3,
+
+    SPELL_ENTANGLING_ROOTS = 33844,
+    SPELL_SUMMON_NATURES_BITE = 92573,
+    SPELL_CLEANSE_SPIRIT = 66056
+};
+
+class npc_tarindrella : public CreatureScript
+{
+public:
+    npc_tarindrella() : CreatureScript("npc_tarindrella") { }
+
+    bool OnQuestComplete(Player* player, Creature* creature, Quest const* quest) override
+    {
+        if (player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_COMPLETE)
+            creature->Say("This totem has been corrupting the eggs! It seems a greater threat looms. The Gnarlpine remain tainted by something most foul.", LANG_UNIVERSAL, player);
+        return true;
+    }
+
+    bool OnQuestReward(Player* player, Creature* creature, Quest const* quest, uint32 /*opt*/) override
+    {
+        if (player->GetQuestStatus(QUEST_VILE_TOUCH) == QUEST_STATUS_REWARDED)
+            creature->DespawnOrUnsummon();
+        return true;
+    }
+
+    struct npc_tarindrellaAI : public FollowerAI
+    {
+        npc_tarindrellaAI(Creature* creature) : FollowerAI(creature) { }
+
+        void IsSummonedBy(Unit* unit) override
+        {
+            me->Say("You've come to help, $c? Let us stay together for a while.", LANG_UNIVERSAL, unit);
+        }
+
+        void KilledUnit(Unit* /*victim*/) override
+        {
+            me->Say("My dear friends... I'm so sorry...", LANG_UNIVERSAL, me->GetOwner());
+        }
+
+        void Reset() override
+        {
+            events.ScheduleEvent(EVENT_ENTANGLING_ROOTS, 2000);
+            events.ScheduleEvent(EVENT_SUMMON_NATURES_BITE, 6000);
+            events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
+        }
+
+        void UpdateFollowerAI(uint32 const diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            while (uint32 eventId = events.ExecuteEvent())
+            {
+                switch (eventId)
+                {
+                    case EVENT_ENTANGLING_ROOTS:
+                        DoCast(me->GetVictim(), SPELL_ENTANGLING_ROOTS);
+                        events.ScheduleEvent(EVENT_ENTANGLING_ROOTS, 10000);
+                        break;
+                    case EVENT_CLEANSE_SPIRIT:
+                        if (me->HasAura(6751))
+                        {
+                            DoCast(me, SPELL_ENTANGLING_ROOTS);
+                            events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
+                        }
+                        else if (me->GetOwner() && me->GetOwner()->HasAura(6751))
+                        {
+                            DoCast(me->GetOwner(), SPELL_ENTANGLING_ROOTS);
+                            events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
+                        }
+                        else
+                            events.ScheduleEvent(EVENT_CLEANSE_SPIRIT, 10000);
+                        break;
+                    case EVENT_SUMMON_NATURES_BITE:
+                        DoCast(me->GetVictim(), SPELL_SUMMON_NATURES_BITE);
+                        events.ScheduleEvent(EVENT_SUMMON_NATURES_BITE, 10000);
+                        break;
+                    default:
+                        break;
+                }
+            }
+            DoMeleeAttackIfReady();
+        }
+
+        EventMap events;
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_tarindrellaAI(creature);
+    }
+};
 
 /*####
 # npc_mist
@@ -131,6 +238,7 @@ class at_barrow_den_door : public AreaTriggerScript
 
 void AddSC_teldrassil()
 {
+    new npc_tarindrella();
     new npc_mist();
     new at_barrow_den_door();
 }

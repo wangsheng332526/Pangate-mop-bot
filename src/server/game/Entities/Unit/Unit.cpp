@@ -4120,6 +4120,10 @@ void Unit::_ApplyAura(AuraApplication * aurApp, uint32 effMask)
 {
     Aura* aura = aurApp->GetBase();
 
+    if (Player* player = ToPlayer())
+        if (sConditionMgr->IsPhaseAreaAura(aura->GetId()))
+            player->SetPhaseAreaOutdated();
+
     _RemoveNoStackAurasDueToAura(aura);
 
     if (aurApp->GetRemoveMode())
@@ -4174,6 +4178,10 @@ void Unit::_UnapplyAura(AuraApplicationMap::iterator &i, AuraRemoveMode removeMo
 
     // Remove all pointers from lists here to prevent possible pointer invalidation on spellcast/auraapply/auraremove
     m_appliedAuras.erase(i);
+
+    if (Player* player = ToPlayer())
+        if (sConditionMgr->IsPhaseAreaAura(aura->GetId()))
+            player->SetPhaseAreaOutdated();
 
     for (auto&& auras : m_procAuras)
     {

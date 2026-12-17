@@ -1856,12 +1856,15 @@ float Creature::GetAttackDistance(Unit const* player) const
 
 void Creature::setDeathState(DeathState s)
 {
+    // Set before Unit::setDeathState(): the unit is already dead in there, and a dead creature
+    // without a corpse timer is IsInvisibleDueToDespawn(), so clients would drop the corpse
+    if (s == JUST_DIED)
+        m_corpseRemoveTime = time(NULL) + m_corpseDelay;
+
     Unit::setDeathState(s);
 
     if (s == JUST_DIED)
     {
-        m_corpseRemoveTime = time(NULL) + m_corpseDelay;
-
         m_respawnTime = time(NULL) + (m_respawnDelayMax ? urand(m_respawnDelay, m_respawnDelayMax) : m_respawnDelay) + m_corpseDelay;
 
         // always save boss respawn time at death to prevent crash cheating
