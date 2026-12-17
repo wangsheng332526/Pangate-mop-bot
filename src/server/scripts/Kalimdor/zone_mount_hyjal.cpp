@@ -1423,6 +1423,6 @@ void AddSC_mount_hyjal()
     new npc_hyjal_ritual_of_flame_controller();
     new spell_hyjal_protecting_druid();
     new spell_hyjal_ritual_of_flame_power_bar();
-    new spell_hyjal_graduation_speech();
-    new spell_hyjal_graduation_response();
+    RegisterSpellScript(spell_hyjal_graduation_speech);
+    RegisterSpellScript(spell_hyjal_graduation_response);
 }

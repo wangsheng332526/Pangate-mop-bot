@@ -175,7 +175,6 @@ enum WarlockSpells
     SPELL_WARLOCK_VERDANT_SHPERES_2_3_4             = 123730,
     SPELL_WARLOCK_VERDANT_SHPERES_4                 = 123731,
     SPELL_WARLOCK_GLYPH_OF_VERDANT_SPHERES          = 56241,
-    SPELL_WARLOCK_SHARDS_VISUAL_TEST                = 117197,
     SPELL_WARLOCK_SEARING_EMBERS_1                  = 116855,
     SPELL_WARLOCK_SEARING_EMBERS_2                  = 116920,
     SPELL_WARLOCK_EMBER_TEST                        = 116860,
@@ -4523,8 +4522,6 @@ class spell_warl_glyph_of_verdant_spheres : public AuraScript
         warlock->RemoveAurasDueToSpell(SPELL_WARLOCK_SOULSHARDS_4);
         warlock->RemoveAurasDueToSpell(SPELL_WARLOCK_SEARING_EMBERS_1);
         warlock->RemoveAurasDueToSpell(SPELL_WARLOCK_SEARING_EMBERS_2);
-
-        warlock->CastSpell(warlock, SPELL_WARLOCK_SHARDS_VISUAL_TEST, true);
     }
 
     void HandleRemove(AuraEffect const*, AuraEffectHandleModes)
@@ -4535,9 +4532,7 @@ class spell_warl_glyph_of_verdant_spheres : public AuraScript
         warlock->RemoveAurasDueToSpell(SPELL_WARLOCK_VERDANT_SHPERES_2_3_4);
         warlock->RemoveAurasDueToSpell(SPELL_WARLOCK_VERDANT_SHPERES_4);
 
-        if (warlock->ToPlayer()->GetSpecialization() == SPEC_WARLOCK_AFFLICTION)
-            warlock->CastSpell(warlock, SPELL_WARLOCK_SHARDS_VISUAL_TEST, true);
-        else if (warlock->ToPlayer()->GetSpecialization() == SPEC_WARLOCK_DESTRUCTION)
+        if (warlock->ToPlayer()->GetSpecialization() == SPEC_WARLOCK_DESTRUCTION)
             warlock->CastSpell(warlock, SPELL_WARLOCK_EMBER_TEST, true);
     }
 

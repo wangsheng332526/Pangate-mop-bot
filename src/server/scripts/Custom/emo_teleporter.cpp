@@ -753,7 +753,7 @@ void Custom_DoService (Player* pPlayer, Creature* pCreature, uint32 i)
             break;
         case SVC_RAID_BUFFS:
             pay();
-            for (uint32 spell : { 21562u, 1126u, 1459u, 19740u, 6673u })
+            for (uint32 spell : { 21562u, 1126u, 1459u, 19740u, 6673u, 147226u, 147055u })
                 pPlayer->AddAura(spell, pPlayer);
             break;
         case SVC_OPEN_GLYPHS:

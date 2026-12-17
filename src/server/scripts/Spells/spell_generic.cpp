@@ -4243,7 +4243,7 @@ class spell_gen_leyaras_locket : public SpellScript
 
 enum HauntedMementoEnums
 {
-    SPELL_FORCE_PLAYER_TO_REMOVE_HAUNTED_MEMENTO    = 54042,
+    SPELL_FORCE_PLAYER_TO_REMOVE_HAUNTED_MEMENTO    = 54041,
 };
 
 class spell_throw_haunted_memento : public SpellScript

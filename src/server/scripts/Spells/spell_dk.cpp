@@ -3230,27 +3230,6 @@ class spell_dk_rune_tap_party : public SpellScript
     }
 };
 
-// 48792 - Icebound Fortitude: 20% DR + stun immunity for 12 sec
-class spell_dk_icebound_fortitude : public SpellScript
-{
-    PrepareSpellScript(spell_dk_icebound_fortitude);
-
-    void HandleCast()
-    {
-        PreventDefaultEffect(EFFECT_0);
-        Unit* caster = GetCaster();
-        if (!caster)
-            return;
-        caster->CastCustomSpell(152656, SPELLVALUE_BASE_POINT0, 20, caster, true);
-        caster->CastCustomSpell(caster, 38563, nullptr, nullptr, nullptr, true);
-    }
-
-    void Register() override
-    {
-        OnCast += SpellCastFn(spell_dk_icebound_fortitude::HandleCast);
-    }
-};
-
 void AddSC_deathknight_spell_scripts()
 {
     RegisterSpellScript(spell_dk_gorefiends_grasp);
@@ -3346,5 +3325,4 @@ void AddSC_deathknight_spell_scripts()
     RegisterSpellScript(aura_glyph_of_the_geist);
     RegisterSpellScript(spell_dk_blood_gorged);
     RegisterSpellScript(spell_dk_rune_tap_party);
-    RegisterSpellScript(spell_dk_icebound_fortitude);
 }
