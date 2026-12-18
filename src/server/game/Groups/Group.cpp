@@ -2240,8 +2240,14 @@ void Group::UpdatePlayerOutOfRange(Player* player)
     if (!player || !player->IsInWorld())
         return;
 
+    uint32 mask = player->GetGroupUpdateFlag();
+    if (mask == GROUP_UPDATE_FLAG_NONE)
+        return;
+
     WorldPacket data;
-    player->GetSession()->BuildPartyMemberStatsChangedPacket(player, &data, player->GetGroupUpdateFlag(), player->GetGUID());
+    player->GetSession()->BuildPartyMemberStatsChangedPacket(player, &data, mask, player->GetGUID());
+    if (data.GetOpcode() == NULL_OPCODE)
+        return;
 
     Player* member;
     for (GroupReference* itr = GetFirstMember(); itr != NULL; itr = itr->next())
